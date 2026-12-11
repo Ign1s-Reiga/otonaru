@@ -16,17 +16,31 @@ struct PlaylistsView: View {
             if app.settings.userName == nil {
                 ContentUnavailableView(s.loginRequired, systemImage: "person.crop.circle", description: Text(s.loginRequiredHint))
             } else if let playlists {
-                List(playlists) { playlist in
-                    NavigationLink(value: playlist) {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(s.name(playlist))
-                                Text(s.worksCount(playlist.worksCount))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                Group {
+                    if app.settings.playlistCards {
+                        ScrollView {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
+                                ForEach(playlists) { playlist in
+                                    NavigationLink(value: playlist) { PlaylistCard(playlist: playlist) }
+                                        .buttonStyle(.plain)
+                                }
                             }
-                        } icon: {
-                            Image(systemName: playlist.symbol).foregroundStyle(Palette.primary)
+                            .padding()
+                        }
+                    } else {
+                        List(playlists) { playlist in
+                            NavigationLink(value: playlist) {
+                                Label {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(s.name(playlist))
+                                        Text(s.worksCount(playlist.worksCount))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: playlist.symbol).foregroundStyle(Palette.primary)
+                                }
+                            }
                         }
                     }
                 }
@@ -50,6 +64,13 @@ struct PlaylistsView: View {
         .navigationDestination(for: Playlist.self) { PlaylistView(playlist: $0) }
         .toolbar {
             if app.settings.userName != nil {
+                // リスト表示とカード表示の切り替え（設定に保存し、次に開いたときも同じ表示にする）
+                ToolbarItem(placement: .primaryAction) {
+                    let cards = app.settings.playlistCards
+                    Button(cards ? s.listView : s.cardView, systemImage: cards ? "list.bullet" : "square.grid.2x2") {
+                        app.library.setPlaylistCards(cards: !cards)
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button(s.newPlaylist, systemImage: "plus") {
                         newName = ""
@@ -89,6 +110,30 @@ struct PlaylistsView: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+}
+
+/// カード表示のときの 1 枚。
+private struct PlaylistCard: View {
+    let playlist: Playlist
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: playlist.symbol)
+                .font(.title2)
+                .foregroundStyle(Palette.primary)
+            Text(app.strings.name(playlist))
+                .font(.headline)
+                .lineLimit(2, reservesSpace: true)
+            Text(app.strings.worksCount(playlist.worksCount))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Palette.surfaceContainer, in: .rect(cornerRadius: 16))
+        .contentShape(.rect(cornerRadius: 16))
     }
 }
 

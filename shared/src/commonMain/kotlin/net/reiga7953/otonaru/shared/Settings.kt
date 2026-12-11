@@ -42,6 +42,8 @@ data class Settings(
     val quality: StreamQuality = StreamQuality.SMOOTH,
     /** asmr.one の「全体フィルター」。検索キーワードと同じ書き方で、一覧・検索のたびに前へ付ける（例: `$-tag:名前$`）。 */
     val globalFilter: String = "",
+    /** プレイリスト一覧をカードで並べるか（false はリスト）。 */
+    val playlistCards: Boolean = false,
     val userName: String? = null,
     // shortcut: トークンは平文で保存（置き場所はアプリ専用の非公開領域）。端末の共有が懸念になったら Keychain / Keystore に移す
     val token: String? = null,

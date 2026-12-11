@@ -81,6 +81,8 @@ class Strings(
     val search: String,
     val searchWorks: String,
     val searchHint: String,
+    val listView: String,
+    val cardView: String,
 )
 
 val JaStrings = Strings(
@@ -154,6 +156,8 @@ val JaStrings = Strings(
     search = "検索",
     searchWorks = "作品を検索",
     searchHint = "タイトル・サークル・声優・タグで探せます",
+    listView = "リスト表示",
+    cardView = "カード表示",
 )
 
 val EnStrings = Strings(
@@ -227,6 +231,8 @@ val EnStrings = Strings(
     search = "Search",
     searchWorks = "Search works",
     searchHint = "Search by title, circle, voice actor or tag",
+    listView = "List view",
+    cardView = "Card view",
 )
 
 val ZhStrings = Strings(
@@ -300,6 +306,8 @@ val ZhStrings = Strings(
     search = "搜索",
     searchWorks = "搜索作品",
     searchHint = "可按标题、社团、声优、标签搜索",
+    listView = "列表视图",
+    cardView = "卡片视图",
 )
 
 fun stringsFor(language: Language): Strings = when (language) {
