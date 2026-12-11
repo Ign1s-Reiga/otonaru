@@ -26,8 +26,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -83,6 +81,7 @@ fun SettingsScreen(library: Library, modifier: Modifier = Modifier) {
         SectionTitle(s.general)
         ChoiceRow(s.languageLabel, Language.entries, settings.language, { it.label }, library::setLanguage)
         ChoiceRow(s.server, Server.entries, settings.server, { it.label }, library::setServer)
+        ChoiceRow(s.theme, ThemeMode.entries, settings.theme, s::label, library::setTheme)
 
         SectionTitle(s.searchSettings)
         ListItem(
@@ -90,17 +89,6 @@ fun SettingsScreen(library: Library, modifier: Modifier = Modifier) {
             supportingContent = { Text(settings.globalFilter.ifBlank { s.notSet }) },
             modifier = Modifier.clickable { showFilter = true },
         )
-
-        SectionTitle(s.theme)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            ThemeMode.entries.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = settings.theme == mode,
-                    onClick = { library.setTheme(mode) },
-                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                ) { Text(s.label(mode)) }
-            }
-        }
 
         SectionTitle(s.player)
         ChoiceRow(s.forwardSeek, SeekOptions, settings.forwardSeconds, s.seconds, library::setForwardSeconds)
