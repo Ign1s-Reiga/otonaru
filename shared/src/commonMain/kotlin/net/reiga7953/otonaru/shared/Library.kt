@@ -103,7 +103,7 @@ class Library(rootPath: String, baseUrl: String) {
     private fun workDir(work: Work) = Path(root, work.id.toString())
 
     private fun fileOf(work: Work, track: Track) =
-        Path(workDir(work), *track.relativePath.split('/').map(::safeName).toTypedArray())
+        Path(workDir(work), *track.folder.split('/').filter { it.isNotEmpty() }.map(::safeName).toTypedArray(), fileName(track))
 
     private fun writeText(path: Path, text: String) =
         SystemFileSystem.sink(path).buffered().use { it.writeString(text) }
@@ -115,6 +115,12 @@ class Library(rootPath: String, baseUrl: String) {
         const val WORK_FILE = "work.json"
         const val TRACKS_FILE = "tracks.json"
     }
+}
+
+/** 置き換えが起きた名前は別トラックと衝突しうるので、トラック ID を前に付けて一意にする。 */
+internal fun fileName(track: Track): String {
+    val safe = safeName(track.title)
+    return if (safe == track.title) safe else "${track.id.substringAfterLast('/')}_$safe"
 }
 
 /** Windows / iOS で使えない文字を置き換える。 */
