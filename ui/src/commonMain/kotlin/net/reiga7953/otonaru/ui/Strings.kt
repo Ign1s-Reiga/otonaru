@@ -104,6 +104,7 @@ class Strings(
     val subtitleLabel: String,
     val yes: String,
     val no: String,
+    val parentFolder: String,
 )
 
 val JaStrings = Strings(
@@ -200,6 +201,7 @@ val JaStrings = Strings(
     subtitleLabel = "字幕",
     yes = "あり",
     no = "なし",
+    parentFolder = "上のフォルダーへ",
 )
 
 val EnStrings = Strings(
@@ -296,6 +298,7 @@ val EnStrings = Strings(
     subtitleLabel = "Subtitles",
     yes = "Yes",
     no = "No",
+    parentFolder = "Up one folder",
 )
 
 val ZhStrings = Strings(
@@ -392,6 +395,7 @@ val ZhStrings = Strings(
     subtitleLabel = "字幕",
     yes = "有",
     no = "无",
+    parentFolder = "返回上一级",
 )
 
 fun stringsFor(language: Language): Strings = when (language) {
