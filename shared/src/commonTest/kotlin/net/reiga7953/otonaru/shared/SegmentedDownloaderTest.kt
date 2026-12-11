@@ -13,6 +13,7 @@ import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.files.SystemTemporaryDirectory
 import kotlinx.io.readByteArray
 import kotlinx.io.write
+import kotlinx.io.writeString
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -60,11 +61,25 @@ class SegmentedDownloaderTest {
     fun resumesFromExistingPartFile() = runTest {
         val dest = tempDest()
         SystemFileSystem.sink(Path("$dest.part0")).buffered().use { it.write(data, 0, 1000) }
+        SystemFileSystem.sink(Path("$dest.meta")).buffered().use { it.writeString("${data.size}") }
 
         SegmentedDownloader(server(), connections = 1).download("https://x/a", dest)
 
         assertContentEquals(data, read(dest))
         assertEquals("bytes=1000-${data.size - 1}", ranges.last())
+        assertFalse(SystemFileSystem.exists(Path("$dest.meta")))
+    }
+
+    @Test
+    fun discardsPartsLeftFromADifferentRemoteFile() = runTest {
+        val dest = tempDest()
+        SystemFileSystem.sink(Path("$dest.part0")).buffered().use { it.write(ByteArray(5_000_000)) } // 旧ファイルの残骸（今より大きい）
+        SystemFileSystem.sink(Path("$dest.meta")).buffered().use { it.writeString("5000000") }
+
+        SegmentedDownloader(server(), connections = 1).download("https://x/a", dest)
+
+        assertContentEquals(data, read(dest))
+        assertEquals("bytes=0-${data.size - 1}", ranges.last())
     }
 
     @Test
