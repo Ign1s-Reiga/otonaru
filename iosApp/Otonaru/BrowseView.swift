@@ -48,6 +48,35 @@ struct SearchView: View {
     }
 }
 
+/// タグ・CV・サークルから開く検索。title は画面上部の表示、keyword はサイトの検索構文。
+struct SearchQuery: Hashable {
+    let title: String
+    let keyword: String
+}
+
+struct SearchResultsView: View {
+    let query: SearchQuery
+    @Environment(AppModel.self) private var app
+    @State private var order = Order.newest
+
+    var body: some View {
+        WorkGrid { [order, keyword = query.keyword] page in try await app.library.works(page: page, order: order, keyword: keyword) }
+            .id("\(order.name)|\(app.settings.globalFilter)")
+            .navigationTitle(query.title)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker(app.strings.sort, selection: $order) {
+                            ForEach(Order.all, id: \.self) { Text(app.strings.label($0)).tag($0) }
+                        }
+                    } label: {
+                        Label(app.strings.sort, systemImage: "arrow.up.arrow.down")
+                    }
+                }
+            }
+    }
+}
+
 /// 無限スクロールする作品グリッド。最後のカードが表示されたら次のページを読む。
 /// ホーム・検索・プレイリストの中身で共用し、取得方法だけ [fetch] で差し替える。
 struct WorkGrid: View {
