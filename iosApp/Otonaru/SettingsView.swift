@@ -14,6 +14,7 @@ private let seekOptions: [Int32] = [5, 10, 15, 30]
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var showsLogin = false
+    @State private var filter = ""
 
     var body: some View {
         let s = app.strings
@@ -38,6 +39,18 @@ struct SettingsView: View {
                 }
             }
 
+            Section {
+                // 一文字ごとに一覧を取り直さないよう、確定（改行）か画面を離れたときに保存する
+                TextField(s.globalFilter, text: $filter)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .onSubmit(saveFilter)
+            } header: {
+                Text(s.searchSettings)
+            } footer: {
+                Text(s.globalFilterHint)
+            }
+
             Section(s.appearance) {
                 Picker(s.theme, selection: binding(\.theme, app.library.setTheme(theme:))) {
                     ForEach(ThemeMode.all, id: \.self) { Text(s.label($0)).tag($0) }
@@ -59,6 +72,12 @@ struct SettingsView: View {
         }
         .navigationTitle(s.settings)
         .sheet(isPresented: $showsLogin) { LoginSheet() }
+        .onAppear { filter = app.settings.globalFilter }
+        .onDisappear(perform: saveFilter)
+    }
+
+    private func saveFilter() {
+        if filter != app.settings.globalFilter { app.library.setGlobalFilter(filter: filter) }
     }
 
     /// 設定値は Kotlin 側が持つので、読み取りは app.settings、書き込みは Library のセッター経由にする。

@@ -61,6 +61,11 @@ class Strings(
     val qualityFirst: String,
     val smoothFirst: String,
     val vlcMissing: String,
+    val searchSettings: String,
+    val globalFilter: String,
+    val globalFilterHint: String,
+    val notSet: String,
+    val save: String,
 )
 
 val JaStrings = Strings(
@@ -115,6 +120,11 @@ val JaStrings = Strings(
     qualityFirst = "音質優先",
     smoothFirst = "なめらかさ優先",
     vlcMissing = "再生には VLC 3.x (64bit) が必要です。https://www.videolan.org からインストールしてください。",
+    searchSettings = "検索",
+    globalFilter = "語彙フィルター",
+    globalFilterHint = "一覧と検索に常にかける条件。検索キーワードと同じ書き方です（例: \$-tag:タグ名\$ で除外、\$age:general\$ で全年齢のみ）",
+    notSet = "未設定",
+    save = "保存",
 )
 
 val EnStrings = Strings(
@@ -169,6 +179,11 @@ val EnStrings = Strings(
     qualityFirst = "Quality first",
     smoothFirst = "Smooth first",
     vlcMissing = "Playback needs VLC 3.x (64-bit). Install it from https://www.videolan.org.",
+    searchSettings = "Search",
+    globalFilter = "Global filter",
+    globalFilterHint = "Always applied to lists and searches. Same syntax as search keywords (e.g. \$-tag:name\$ to exclude, \$age:general\$ for all ages only)",
+    notSet = "Not set",
+    save = "Save",
 )
 
 val ZhStrings = Strings(
@@ -223,6 +238,11 @@ val ZhStrings = Strings(
     qualityFirst = "音质优先",
     smoothFirst = "流畅优先",
     vlcMissing = "播放需要 VLC 3.x（64 位）。请从 https://www.videolan.org 安装。",
+    searchSettings = "搜索",
+    globalFilter = "全局筛选",
+    globalFilterHint = "始终应用于列表和搜索，语法与搜索关键字相同（例：\$-tag:标签名\$ 排除，\$age:general\$ 仅全年龄）",
+    notSet = "未设置",
+    save = "保存",
 )
 
 fun stringsFor(language: Language): Strings = when (language) {

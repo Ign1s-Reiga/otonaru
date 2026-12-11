@@ -69,11 +69,19 @@ class BrowseModel(private val library: Library, private val scope: CoroutineScop
     val grid = LazyGridState()
 
     private val seen = mutableSetOf<Int>()
+    private var appliedFilter = library.settings.value.globalFilter
     private var page = 0
     private var job: kotlinx.coroutines.Job? = null
 
     init {
         loadMore()
+    }
+
+    /** 設定の語彙フィルターが変わったら一覧を取り直す。 */
+    fun onFilterChanged(filter: String) {
+        if (filter == appliedFilter) return
+        appliedFilter = filter
+        search()
     }
 
     fun search(order: Order = this.order) {
