@@ -2,29 +2,28 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var app
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showsPlayer = false
 
     var body: some View {
         TabView {
             Tab(app.strings.home, systemImage: "house") {
-                tabContent { BrowseView() }
+                NavigationStack { BrowseView() }
             }
             Tab(app.strings.playlists, systemImage: "music.note.list") {
-                tabContent { PlaylistsView() }
+                NavigationStack { PlaylistsView() }
             }
             Tab(app.strings.downloads, systemImage: "arrow.down.circle") {
-                tabContent { DownloadsView() }
+                NavigationStack { DownloadsView() }
             }
             Tab(app.strings.settings, systemImage: "gearshape") {
-                tabContent { SettingsView() }
+                NavigationStack { SettingsView() }
             }
             Tab(role: .search) {
-                tabContent { SearchView() }
+                NavigationStack { SearchView() }
             }
         }
-        // iPad / Mac は TabView を上部に出すので、タブバーだけ compact 扱いにして iPhone と同じく下部に固定する
-        .environment(\.horizontalSizeClass, .compact)
+        // iPhone は下部のタブバー、iPad / Mac は上部のタブバーをサイドバーに切り替えられる（各 OS の標準）
+        .tabViewStyle(.sidebarAdaptable)
         // Liquid Glass のタブバー：スクロールで縮み、ミニプレーヤーをその上に載せる
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory {
@@ -33,11 +32,5 @@ struct RootView: View {
         .sheet(isPresented: $showsPlayer) {
             NowPlayingView()
         }
-    }
-
-    /// 中身には本来のサイズクラスを戻し、iPad の広い画面向けレイアウトはそのまま使う。
-    private func tabContent(@ViewBuilder _ content: () -> some View) -> some View {
-        NavigationStack { content() }
-            .environment(\.horizontalSizeClass, sizeClass)
     }
 }
