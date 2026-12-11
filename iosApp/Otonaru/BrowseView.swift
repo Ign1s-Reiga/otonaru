@@ -44,7 +44,7 @@ struct SearchView: View {
     }
 }
 
-/// 無限スクロールする作品グリッド。フッターが見えたら次のページを読む。
+/// 無限スクロールする作品グリッド。最後のカードが表示されたら次のページを読む。
 struct WorkGrid: View {
     let keyword: String?
     let order: Order
@@ -63,11 +63,14 @@ struct WorkGrid: View {
                 ForEach(works) { work in
                     NavigationLink(value: work) { WorkCard(work: work) }
                         .buttonStyle(.plain)
+                        // LazyVGrid の中なので、実際にスクロールして近づいたときだけ走る
+                        .task { if work == works.last { await loadMore() } }
                 }
             }
             .padding(.horizontal)
             footer.padding()
         }
+        .task { if works.isEmpty { await loadMore() } }
         .refreshable { await reload() }
         .navigationDestination(for: Work.self) { WorkView(work: $0) }
     }
@@ -82,7 +85,7 @@ struct WorkGrid: View {
                 Button("再試行") { Task { await loadMore() } }
             }
         } else if hasNext {
-            ProgressView().task(id: works.count) { await loadMore() }
+            ProgressView()
         } else if works.isEmpty {
             ContentUnavailableView.search
         }
@@ -102,11 +105,16 @@ struct WorkGrid: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            let result = try await app.library.works(page: page + 1, order: order, keyword: keyword)
-            // 新着が増えるとページ境界がずれて重複するので弾く
-            works += result.works.filter { seen.insert($0.id).inserted }
-            page = result.pagination.currentPage
-            hasNext = result.pagination.hasNext
+            // 新着が増えるとページ境界がずれて重複するので弾き、全部重複なら次のページへ進む
+            var added = 0
+            repeat {
+                let result = try await app.library.works(page: page + 1, order: order, keyword: keyword)
+                let fresh = result.works.filter { seen.insert($0.id).inserted }
+                works += fresh
+                added = fresh.count
+                page = result.pagination.currentPage
+                hasNext = result.pagination.hasNext
+            } while added == 0 && hasNext
             error = nil
         } catch {
             self.error = error.localizedDescription
