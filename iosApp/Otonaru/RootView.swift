@@ -11,40 +11,44 @@ struct RootView: View {
     @State private var showsPlayer = false
 
     var body: some View {
-        miniPlayer(on: tabs)
-            .sheet(isPresented: $showsPlayer) {
-                NowPlayingView()
+        Group {
+            if isPhone {
+                // Liquid Glass のタブバー：スクロールで縮み、ミニプレーヤーをその上に載せる
+                tabs
+                    .tabBarMinimizeBehavior(.onScrollDown)
+                    .tabViewBottomAccessory {
+                        MiniPlayer { showsPlayer = true }
+                    }
+            } else {
+                tabs
             }
+        }
+        .sheet(isPresented: $showsPlayer) {
+            NowPlayingView()
+        }
     }
 
     private var tabs: some View {
         TabView {
             ForEach(Section.allCases, id: \.self) { section in
                 Tab(section.title(app.strings), systemImage: section.symbol) {
-                    NavigationStack { section.content }
-                        .background(SidebarOverlap())
+                    tabContent { section.content }
                 }
             }
             Tab(role: .search) {
-                NavigationStack { SearchView() }
+                tabContent { SearchView() }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
     }
 
-    @ViewBuilder
-    private func miniPlayer(on tabs: some View) -> some View {
-        if isPhone {
-            // Liquid Glass のタブバー：スクロールで縮み、ミニプレーヤーをその上に載せる
-            tabs
-                .tabBarMinimizeBehavior(.onScrollDown)
-                .tabViewBottomAccessory {
-                    MiniPlayer { showsPlayer = true }
-                }
-        } else {
-            // 上部タブバーの iPad では、ミニプレーヤーを画面下にガラスのカプセルで浮かせる
-            tabs.safeAreaInset(edge: .bottom) {
-                if player.current != nil {
+    /// 各タブの中身。上部タブバーの iPad では、ミニプレーヤーを画面下にガラスのカプセルで浮かせ、その分をここで空ける
+    /// （TabView 全体に付けると、各タブの中身まで余白が届くとは限らず、リストの最後がカプセルの下に隠れうる）
+    private func tabContent<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        NavigationStack { content() }
+            .background(SidebarOverlap())
+            .safeAreaInset(edge: .bottom) {
+                if !isPhone, player.current != nil {
                     MiniPlayer { showsPlayer = true }
                         .padding(.vertical, 10)
                         .glassEffect(.regular.interactive(), in: .capsule)
@@ -53,7 +57,6 @@ struct RootView: View {
                         .frame(maxWidth: 560)
                 }
             }
-        }
     }
 }
 
