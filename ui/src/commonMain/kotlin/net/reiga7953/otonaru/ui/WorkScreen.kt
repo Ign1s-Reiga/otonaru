@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -163,19 +165,47 @@ fun WorkScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** 幅が広い（デスクトップ・タブレット）ときは、タイトル・詳細・タグをサムネイルの右に並べる。 */
 @Composable
 private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit) {
+    BoxWithConstraints(Modifier.padding(16.dp)) {
+        val cover = @Composable { modifier: Modifier ->
+            AsyncImage(
+                model = work.mainCoverUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = modifier.aspectRatio(4f / 3f).clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+        }
+        if (maxWidth >= 720.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                cover(Modifier.width(360.dp))
+                WorkInfo(work, onSearch, Modifier.weight(1f))
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                cover(Modifier.widthIn(max = 480.dp).fillMaxWidth())
+                WorkInfo(work, onSearch)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WorkInfo(work: Work, onSearch: (String, String) -> Unit, modifier: Modifier = Modifier) {
     val language = LocalStrings.current.language
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AsyncImage(
-            model = work.mainCoverUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().aspectRatio(4f / 3f)
-                .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant),
-        )
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(work.title, style = MaterialTheme.typography.titleLarge)
+        val details = listOfNotNull(
+            work.releaseDate.ifBlank { null },
+            work.duration?.let { formatTime(it * 1000L) },
+            work.rating.takeIf { it > 0 }?.let { "★ $it" },
+        )
+        if (details.isNotEmpty()) {
+            Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         // サークル・CV・タグはサイトの検索構文（$circle:名前$ など）で絞り込む
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (work.name.isNotBlank()) {
