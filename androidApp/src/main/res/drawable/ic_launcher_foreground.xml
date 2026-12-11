@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- art/icon.svg のイヤホン。マスクで切れないようセーフゾーン（直径 66dp）に収まるまで縮める -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:scaleX="0.88"
+        android:scaleY="0.88">
+        <path
+            android:pathData="M415,455C440,590 512,585 512,675M609,455C584,590 512,585 512,675M512,675V800"
+            android:strokeWidth="26"
+            android:strokeColor="#FFFFF1EC"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#FFFFF1EC"
+            android:pathData="M512,640a22,22 0,0 1,22 22v32a22,22 0,0 1,-44 0v-32a22,22 0,0 1,22 -22Z" />
+        <path
+            android:pathData="M390,391L415,455M634,391L609,455"
+            android:strokeWidth="76"
+            android:strokeColor="#FFFFF1EC"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#FFFFF1EC"
+            android:fillType="evenOdd"
+            android:pathData="M264,315a96,96 0,1 0,192 0a96,96 0,1 0,-192 0ZM318,315a42,42 0,1 0,84 0a42,42 0,1 0,-84 0ZM568,315a96,96 0,1 0,192 0a96,96 0,1 0,-192 0ZM622,315a42,42 0,1 0,84 0a42,42 0,1 0,-84 0Z" />
+    </group>
+</vector>

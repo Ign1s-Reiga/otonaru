@@ -8,6 +8,7 @@
 
     <application
         android:name=".OtonaruApplication"
+        android:icon="@mipmap/ic_launcher"
         android:label="otonaru"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">

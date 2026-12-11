@@ -22,6 +22,12 @@ compose.desktop {
             // suggestRuntimeModules の結果 + HTTPS (ECDHE) 用の jdk.crypto.ec
             modules("java.instrument", "java.management", "jdk.unsupported", "jdk.crypto.ec")
             packageVersion = version.toString()
+            windows { iconFile.set(project.file("icons/icon.ico")) }
+            macOS {
+                bundleID = "net.reiga7953.otonaru"
+                iconFile.set(project.file("icons/icon.icns"))
+            }
+            linux { iconFile.set(project.file("src/main/resources/icon.png")) }
         }
     }
 }
