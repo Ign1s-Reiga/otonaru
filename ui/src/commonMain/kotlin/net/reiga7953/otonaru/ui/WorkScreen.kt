@@ -1,6 +1,15 @@
 package net.reiga7953.otonaru.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -211,16 +220,39 @@ private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit, wide: Boo
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkInfo(work: Work, onSearch: (String, String) -> Unit, modifier: Modifier = Modifier) {
-    val language = LocalStrings.current.language
+    val s = LocalStrings.current
+    val language = s.language
+    var showDetails by remember { mutableStateOf(false) }
+    if (showDetails) WorkDetailsDialog(work, onDismiss = { showDetails = false })
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(work.title, style = MaterialTheme.typography.titleLarge)
         val details = listOfNotNull(
             work.releaseDate.ifBlank { null },
             work.duration?.let { formatTime(it * 1000L) },
-            work.rating.takeIf { it > 0 }?.let { "★ $it" },
+            work.price.takeIf { it > 0 }?.let { "$it JPY" },
         )
         if (details.isNotEmpty()) {
             Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        // サイトの作品ページと同じく年齢指定・字幕・他の言語版を出す。評価・販売数・DLsite へのリンクなどは「作品詳細」に
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            s.age(work.ageCategory)?.let { InfoLabel(it) }
+            if (work.hasSubtitle) InfoLabel(s.subtitles)
+            work.otherEditions.forEach { edition ->
+                AssistChip(
+                    onClick = { onSearch(edition.lang, edition.sourceId) },
+                    label = { Text(edition.lang) },
+                    leadingIcon = { Icon(Icons.Filled.Translate, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                )
+            }
+            AssistChip(
+                onClick = { showDetails = true },
+                label = { Text(s.workDetails) },
+                leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+            )
         }
         // サークル・CV・タグはサイトの検索構文（$circle:名前$ など）で絞り込む
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -245,6 +277,72 @@ private fun WorkInfo(work: Work, onSearch: (String, String) -> Unit, modifier: M
                 SuggestionChip(onClick = { onSearch("#$label", "\$tag:${tag.name}\$") }, label = { Text(label) })
             }
         }
+    }
+}
+
+/** 押せない小さな札（年齢指定・字幕あり）。 */
+@Composable
+private fun InfoLabel(text: String) {
+    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Text(text, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+private fun Strings.age(category: String): String? = when (category) {
+    "general" -> ageGeneral
+    "r15" -> ageR15
+    "adult" -> ageAdult
+    else -> null
+}
+
+/** サイトの作品ページにある情報をすべて見せるダイアログ。DLsite の作品ページも開ける。 */
+@Composable
+private fun WorkDetailsDialog(work: Work, onDismiss: () -> Unit) {
+    val s = LocalStrings.current
+    val uriHandler = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(s.workDetails) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(work.title, style = MaterialTheme.typography.titleMedium)
+                listOf(
+                    s.workNumber to work.sourceId,
+                    s.circle to work.name,
+                    s.voiceActors to work.vaNames,
+                    s.releaseDate to work.releaseDate,
+                    s.addedDate to work.createDate,
+                    s.durationLabel to work.duration?.let { formatTime(it * 1000L) }.orEmpty(),
+                    s.priceLabel to (if (work.price > 0) "${work.price} JPY" else ""),
+                    s.sales to work.dlCount.toString(),
+                    s.reviewCount to work.reviewCount.toString(),
+                    s.ageRating to s.age(work.ageCategory).orEmpty(),
+                    s.subtitleLabel to (if (work.hasSubtitle) s.yes else s.no),
+                    s.otherLanguages to work.otherEditions.joinToString("\n") { "${it.lang}（${it.sourceId}）" },
+                    s.ratingLabel to (if (work.rateCount > 0) "★ ${work.rating}（${work.rateCount}）" else ""),
+                ).filter { it.second.isNotBlank() }.forEach { (label, value) -> DetailRow(label, value) }
+                // 星ごとの人数（サイトの評価の内訳と同じ）
+                work.rateCountDetail.sortedByDescending { it.point }.forEach { rate ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${rate.point}★", Modifier.width(32.dp), style = MaterialTheme.typography.bodySmall)
+                        LinearProgressIndicator(progress = { rate.ratio / 100f }, Modifier.weight(1f))
+                        Text(rate.count.toString(), Modifier.width(56.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (work.sourceUrl.isNotBlank()) TextButton(onClick = { uriHandler.openUri(work.sourceUrl) }) { Text(s.openDlsite) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(s.close) } },
+    )
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(label, Modifier.width(96.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
