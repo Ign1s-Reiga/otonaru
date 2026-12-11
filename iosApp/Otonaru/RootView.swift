@@ -10,6 +10,9 @@ struct RootView: View {
             Tab(app.strings.home, systemImage: "house") {
                 tabContent { BrowseView() }
             }
+            Tab(app.strings.playlists, systemImage: "music.note.list") {
+                tabContent { PlaylistsView() }
+            }
             Tab(app.strings.downloads, systemImage: "arrow.down.circle") {
                 tabContent { DownloadsView() }
             }

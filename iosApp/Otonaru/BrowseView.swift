@@ -6,7 +6,7 @@ struct BrowseView: View {
     @State private var order = Order.newest
 
     var body: some View {
-        WorkGrid(keyword: nil, order: order)
+        WorkGrid { [order] page in try await app.library.works(page: page, order: order, keyword: nil) }
             // 並び順か語彙フィルターが変わったら一覧を作り直す
             .id("\(order.name)|\(app.settings.globalFilter)")
             .navigationTitle("otonaru")
@@ -38,7 +38,8 @@ struct SearchView: View {
                     description: Text(app.strings.searchHint)
                 )
             } else {
-                WorkGrid(keyword: submitted, order: .newest).id("\(submitted)|\(app.settings.globalFilter)")
+                WorkGrid { [submitted] page in try await app.library.works(page: page, order: .newest, keyword: submitted) }
+                    .id("\(submitted)|\(app.settings.globalFilter)")
             }
         }
         .navigationTitle(app.strings.search)
@@ -48,9 +49,9 @@ struct SearchView: View {
 }
 
 /// 無限スクロールする作品グリッド。最後のカードが表示されたら次のページを読む。
+/// ホーム・検索・プレイリストの中身で共用し、取得方法だけ [fetch] で差し替える。
 struct WorkGrid: View {
-    let keyword: String?
-    let order: Order
+    let fetch: (Int32) async throws -> WorksPage
 
     @Environment(AppModel.self) private var app
     @State private var works: [Work] = []
@@ -111,7 +112,7 @@ struct WorkGrid: View {
             // 新着が増えるとページ境界がずれて重複するので弾き、全部重複なら次のページへ進む
             var added = 0
             repeat {
-                let result = try await app.library.works(page: page + 1, order: order, keyword: keyword)
+                let result = try await fetch(page + 1)
                 let fresh = result.works.filter { seen.insert($0.id).inserted }
                 works += fresh
                 added = fresh.count

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -77,7 +78,10 @@ fun WorkScreen(
         }
     }
     val progress by library.progress.collectAsState()
+    val settings by library.settings.collectAsState()
+    var showPlaylists by remember { mutableStateOf(false) }
     val s = LocalStrings.current
+    if (showPlaylists) PlaylistPickerDialog(library, work, onDismiss = { showPlaylists = false })
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item { WorkHeader(work, onTag) }
@@ -90,7 +94,11 @@ fun WorkScreen(
                     index,
                 )
                 item {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Button(onClick = { play(0) }, enabled = list.isNotEmpty()) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null)
                             Text(s.play)
@@ -98,6 +106,12 @@ fun WorkScreen(
                         OutlinedButton(onClick = { library.download(work, list) }, enabled = list.isNotEmpty()) {
                             Icon(Icons.Filled.Download, contentDescription = null)
                             Text(s.downloadAll)
+                        }
+                        if (settings.userName != null) {
+                            OutlinedButton(onClick = { showPlaylists = true }) {
+                                Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
+                                Text(s.addToPlaylist)
+                            }
                         }
                     }
                 }

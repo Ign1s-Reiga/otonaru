@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 data class WorksPage(val works: List<Work>, val pagination: Pagination)
 
 @Serializable
-data class Pagination(val currentPage: Int, val pageSize: Int, val totalCount: Int) {
+data class Pagination(val currentPage: Int = 1, val pageSize: Int = 0, val totalCount: Int = 0) {
     val hasNext: Boolean get() = currentPage * pageSize < totalCount
 }
 

@@ -91,6 +91,24 @@ class Library(rootPath: String, configDir: String) {
     suspend fun works(page: Int, order: Order, keyword: String?): WorksPage =
         withAuthRetry { api.works(page, order, searchKeyword(settings.value.globalFilter, keyword)) }
 
+    // --- プレイリスト（asmr.one アカウントと同期。要ログイン） ---
+
+    @Throws(Exception::class)
+    suspend fun playlists(): List<Playlist> = api.playlists(1).playlists
+
+    @Throws(Exception::class)
+    suspend fun playlistWorks(playlist: Playlist, page: Int): WorksPage = api.playlistWorks(playlist.id, page)
+
+    /** 自分のプレイリスト一覧。各要素の exist が「[work] が入っているか」。 */
+    @Throws(Exception::class)
+    suspend fun playlistsContaining(work: Work): List<Playlist> = api.playlistsContaining(work.id).playlists
+
+    @Throws(Exception::class)
+    suspend fun createPlaylist(name: String) = api.createPlaylist(name.trim(), settings.value.language.tagKey)
+
+    @Throws(Exception::class)
+    suspend fun setInPlaylist(playlist: Playlist, work: Work, include: Boolean) = api.setInPlaylist(playlist.id, work.id, include)
+
     /** ネットワーク優先。オフライン時はダウンロード済み作品の保存済みトラック一覧を使う。 */
     @Throws(Exception::class)
     suspend fun tracks(work: Work): List<Track> {

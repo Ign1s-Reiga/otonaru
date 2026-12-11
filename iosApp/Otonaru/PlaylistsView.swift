@@ -1,0 +1,204 @@
+import Shared
+import SwiftUI
+
+/// asmr.one アカウントのプレイリスト一覧。未ログインならログインを促す。
+struct PlaylistsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var playlists: [Playlist]?
+    @State private var error: String?
+    @State private var showsCreate = false
+    @State private var newName = ""
+
+    var body: some View {
+        let s = app.strings
+        Group {
+            if app.settings.userName == nil {
+                ContentUnavailableView(s.loginRequired, systemImage: "person.crop.circle", description: Text(s.loginRequiredHint))
+            } else if let playlists {
+                List(playlists) { playlist in
+                    NavigationLink(value: playlist) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(s.name(playlist))
+                                Text(s.worksCount(playlist.worksCount))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: playlist.symbol).foregroundStyle(Palette.primary)
+                        }
+                    }
+                }
+                .overlay {
+                    if playlists.isEmpty { ContentUnavailableView(s.noPlaylists, systemImage: "music.note.list") }
+                }
+                .refreshable { await load() }
+            } else if let error {
+                ContentUnavailableView {
+                    Label(s.loadFailed, systemImage: "wifi.exclamationmark")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button(s.retry) { Task { await load() } }
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationTitle(s.playlists)
+        .navigationDestination(for: Playlist.self) { PlaylistView(playlist: $0) }
+        .toolbar {
+            if app.settings.userName != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(s.newPlaylist, systemImage: "plus") {
+                        newName = ""
+                        showsCreate = true
+                    }
+                }
+            }
+        }
+        .alert(s.newPlaylist, isPresented: $showsCreate) {
+            TextField(s.newPlaylist, text: $newName)
+            Button(s.cancel, role: .cancel) {}
+            Button(s.create) { Task { await create() } }
+                .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        // 詳細から戻ったときも作品数を取り直す（task は表示のたびに走る）
+        .task(id: app.settings.userName) {
+            if app.settings.userName != nil { await load() }
+        }
+    }
+
+    private func load() async {
+        do {
+            playlists = try await app.library.playlists()
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func create() async {
+        do {
+            try await app.library.createPlaylist(name: newName)
+            await load()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// プレイリストの中身。ホームと同じ作品グリッドで、取得先だけプレイリストにする。
+struct PlaylistView: View {
+    let playlist: Playlist
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        WorkGrid { page in try await app.library.playlistWorks(playlist: playlist, page: page) }
+            .navigationTitle(app.strings.name(playlist))
+    }
+}
+
+/// 作品詳細から開くシート。行を押すとその場でプレイリストに追加・削除し、新規作成もできる。
+struct PlaylistPickerSheet: View {
+    let work: Work
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var playlists: [Playlist]?
+    @State private var included: Set<String> = []
+    @State private var error: String?
+    @State private var newName = ""
+
+    var body: some View {
+        let s = app.strings
+        NavigationStack {
+            List {
+                Section {
+                    if let playlists {
+                        ForEach(playlists) { playlist in
+                            Button {
+                                Task { await toggle(playlist) }
+                            } label: {
+                                HStack {
+                                    Label(s.name(playlist), systemImage: playlist.symbol)
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    if included.contains(playlist.id) {
+                                        Image(systemName: "checkmark").foregroundStyle(Palette.primary)
+                                    }
+                                }
+                            }
+                            .accessibilityAddTraits(included.contains(playlist.id) ? .isSelected : [])
+                        }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                } footer: {
+                    if let error { Text(error).foregroundStyle(.red) }
+                }
+
+                Section(s.newPlaylist) {
+                    HStack {
+                        TextField(s.newPlaylist, text: $newName)
+                            .onSubmit { Task { await create() } }
+                        Button(s.create) { Task { await create() } }
+                            .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+            }
+            .navigationTitle(s.addToPlaylist)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(s.close) { dismiss() }
+                }
+            }
+            .task { await load() }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func load() async {
+        do {
+            let list = try await app.library.playlistsContaining(work: work)
+            playlists = list
+            included = Set(list.filter(\.exist).map(\.id))
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func toggle(_ playlist: Playlist) async {
+        let include = !included.contains(playlist.id)
+        // 先に見た目を変え、失敗したら戻す
+        if include { included.insert(playlist.id) } else { included.remove(playlist.id) }
+        do {
+            try await app.library.setInPlaylist(playlist: playlist, work: work, include: include)
+        } catch {
+            if include { included.remove(playlist.id) } else { included.insert(playlist.id) }
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func create() async {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        do {
+            try await app.library.createPlaylist(name: name)
+            newName = ""
+            await load()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+extension Playlist {
+    var symbol: String {
+        switch name {
+        case Playlist.companion.LIKED: "heart.fill"
+        case Playlist.companion.MARKED: "bookmark.fill"
+        default: "music.note.list"
+        }
+    }
+}
