@@ -1,6 +1,7 @@
 package net.reiga7953.otonaru.shared
 
 import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.files.SystemTemporaryDirectory
 import kotlin.random.Random
 import kotlin.test.Test
@@ -23,13 +24,28 @@ class LibraryTest {
         val new = "$base/new"
         Library(old).setTheme(ThemeMode.DARK)
 
-        moveLegacySettings(old, new)
+        assertEquals(new, settingsDir(old, new))
         assertEquals(ThemeMode.DARK, Library(new, new).settings.value.theme)
         assertEquals(ThemeMode.SYSTEM, Library(old).settings.value.theme) // 移動済み
 
         Library(old).setTheme(ThemeMode.LIGHT)
-        moveLegacySettings(old, new)
+        assertEquals(new, settingsDir(old, new))
         assertEquals(ThemeMode.DARK, Library(new, new).settings.value.theme) // 既存は上書きしない
+    }
+
+    @Test
+    fun failedMigrationKeepsUsingTheLegacySettings() {
+        val base = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString()
+        val old = "$base/old"
+        val blocked = "$base/blocked"
+        Library(old).setTheme(ThemeMode.DARK)
+        // 移動先のディレクトリ名と同じファイルを置き、ディレクトリを作れなくする
+        SystemFileSystem.sink(Path(blocked)).close()
+
+        val dir = settingsDir(old, blocked)
+
+        assertEquals(old, dir)
+        assertEquals(ThemeMode.DARK, Library(dir, dir).settings.value.theme)
     }
 
     @Test
