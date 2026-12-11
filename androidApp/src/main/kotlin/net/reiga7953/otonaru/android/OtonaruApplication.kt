@@ -7,6 +7,7 @@ import net.reiga7953.otonaru.shared.Library
 class OtonaruApplication : Application() {
     // Activity が作り直されてもダウンロードキューが生き続けるようプロセス単位で持つ
     val library: Library by lazy {
-        Library((getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir).absolutePath)
+        // 音声は容量の大きい外部の専用領域、設定（ログイン情報を含む）は他アプリから読めない内部領域に置く
+        Library((getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir).absolutePath, filesDir.absolutePath)
     }
 }

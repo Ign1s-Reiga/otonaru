@@ -1,11 +1,13 @@
 package net.reiga7953.otonaru.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,11 +28,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import net.reiga7953.otonaru.shared.Library
+import net.reiga7953.otonaru.shared.ThemeMode
 import net.reiga7953.otonaru.shared.Work
+
+@Composable
+fun OtonaruApp(library: Library, player: AudioPlayer) {
+    val settings by library.settings.collectAsState()
+    OtonaruTheme(dark = settings.theme.isDark()) { AppContent(library, player) }
+}
+
+@Composable
+fun ThemeMode.isDark(): Boolean = when (this) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OtonaruApp(library: Library, player: AudioPlayer) = OtonaruTheme {
+private fun AppContent(library: Library, player: AudioPlayer) {
     val scope = rememberCoroutineScope()
     val browse = remember { BrowseModel(library, scope) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -53,7 +69,7 @@ fun OtonaruApp(library: Library, player: AudioPlayer) = OtonaruTheme {
                     },
                 )
             } else {
-                TopAppBar(title = { Text(if (tab == 0) "otonaru" else "ダウンロード") })
+                TopAppBar(title = { Text(listOf("otonaru", "ダウンロード", "設定")[tab]) })
             }
         },
         bottomBar = {
@@ -72,6 +88,12 @@ fun OtonaruApp(library: Library, player: AudioPlayer) = OtonaruTheme {
                         icon = { Icon(Icons.Filled.Download, contentDescription = null) },
                         label = { Text("ダウンロード") },
                     )
+                    NavigationBarItem(
+                        selected = tab == 2,
+                        onClick = { tab = 2; opened = null },
+                        icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                        label = { Text("設定") },
+                    )
                 }
             }
         },
@@ -84,7 +106,8 @@ fun OtonaruApp(library: Library, player: AudioPlayer) = OtonaruTheme {
                 onTag = { tag -> browse.keyword = tag; browse.search(); opened = null; tab = 0 },
             )
             tab == 0 -> BrowseScreen(browse, onOpen = { opened = it }, modifier)
-            else -> DownloadsScreen(library, onOpen = { opened = it }, modifier)
+            tab == 1 -> DownloadsScreen(library, onOpen = { opened = it }, modifier)
+            else -> SettingsScreen(library, modifier)
         }
     }
 

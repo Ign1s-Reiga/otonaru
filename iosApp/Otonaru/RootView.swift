@@ -11,6 +11,9 @@ struct RootView: View {
             Tab("ダウンロード", systemImage: "arrow.down.circle") {
                 NavigationStack { DownloadsView() }
             }
+            Tab("設定", systemImage: "gearshape") {
+                NavigationStack { SettingsView() }
+            }
             Tab(role: .search) {
                 NavigationStack { SearchView() }
             }

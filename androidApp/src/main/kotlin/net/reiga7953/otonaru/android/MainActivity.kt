@@ -1,9 +1,14 @@
 package net.reiga7953.otonaru.android
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import net.reiga7953.otonaru.shared.ThemeMode
 import net.reiga7953.otonaru.ui.OtonaruApp
 
 class MainActivity : ComponentActivity() {
@@ -15,6 +20,17 @@ class MainActivity : ComponentActivity() {
         player = AndroidPlayer(this)
         val library = (application as OtonaruApplication).library
         setContent { OtonaruApp(library, player) }
+        // アプリ内でテーマを固定したときもステータスバー・ナビゲーションバーの文字色を合わせる
+        lifecycleScope.launch {
+            library.settings.collect {
+                val style = when (it.theme) {
+                    ThemeMode.SYSTEM -> SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+                    ThemeMode.LIGHT -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    ThemeMode.DARK -> SystemBarStyle.dark(Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(style, style)
+            }
+        }
     }
 
     override fun onDestroy() {

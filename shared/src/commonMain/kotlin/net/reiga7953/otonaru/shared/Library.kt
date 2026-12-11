@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -20,12 +21,14 @@ import kotlinx.io.writeString
 /**
  * 画面から使う唯一の入口。API・オフライン保存・ダウンロードキューをまとめる。
  *
- * 保存レイアウト: `<root>/<workId>/{work.json, tracks.json, <フォルダ>/<ファイル>}`
+ * 保存レイアウト: `<root>/<workId>/{work.json, tracks.json, <フォルダ>/<ファイル>}`。
+ * 設定は他アプリから読めない場所に置けるよう `<configDir>/settings.json` に分ける。
  */
-class Library(rootPath: String, baseUrl: String) {
-    constructor(rootPath: String) : this(rootPath, AsmrApi.DEFAULT_BASE_URL)
+class Library(rootPath: String, configDir: String, baseUrl: String = AsmrApi.DEFAULT_BASE_URL) {
+    constructor(rootPath: String) : this(rootPath, rootPath)
 
     private val root = Path(rootPath)
+    private val settingsFile = Path(configDir, SETTINGS_FILE)
     private val api = AsmrApi(baseUrl)
     private val downloader = SegmentedDownloader(api.client)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -35,6 +38,23 @@ class Library(rootPath: String, baseUrl: String) {
 
     /** ダウンロード中のトラック id → 0..1。失敗は -1。完了すると消える（以後は [localPath] が非 null）。 */
     val progress: StateFlow<Map<String, Float>> = _progress.asStateFlow()
+
+    private val _settings = MutableStateFlow(
+        if (SystemFileSystem.exists(settingsFile)) {
+            runCatching { AsmrJson.decodeFromString<Settings>(readText(settingsFile)) }.getOrDefault(Settings())
+        } else {
+            Settings()
+        }
+    )
+    val settings: StateFlow<Settings> = _settings.asStateFlow()
+
+    fun setTheme(theme: ThemeMode) = updateSettings { it.copy(theme = theme) }
+
+    private fun updateSettings(change: (Settings) -> Settings) {
+        val next = _settings.updateAndGet(change)
+        settingsFile.parent?.let { SystemFileSystem.createDirectories(it) }
+        writeText(settingsFile, AsmrJson.encodeToString(Settings.serializer(), next))
+    }
 
     @Throws(Exception::class)
     suspend fun works(page: Int, order: Order, keyword: String?): WorksPage = api.works(page, order, keyword)
@@ -114,6 +134,7 @@ class Library(rootPath: String, baseUrl: String) {
         const val MAX_PARALLEL_FILES = 2
         const val WORK_FILE = "work.json"
         const val TRACKS_FILE = "tracks.json"
+        const val SETTINGS_FILE = "settings.json"
     }
 }
 
