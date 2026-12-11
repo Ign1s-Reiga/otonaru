@@ -13,7 +13,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import net.reiga7953.otonaru.shared.Library
-import net.reiga7953.otonaru.shared.moveLegacySettings
+import net.reiga7953.otonaru.shared.settingsDir
 import net.reiga7953.otonaru.ui.OtonaruApp
 import net.reiga7953.otonaru.ui.OtonaruTheme
 import net.reiga7953.otonaru.ui.stringsFor
@@ -24,14 +24,14 @@ fun main() {
     val home = System.getProperty("user.home")
     // 設定（ログイントークンを含む）は「ミュージック」ではなく各 OS のアプリ用設定フォルダーに置く
     val mac = System.getProperty("os.name").startsWith("Mac")
-    val configDir = when {
+    val preferred = when {
         System.getenv("APPDATA") != null -> File(System.getenv("APPDATA"), "otonaru")
         mac -> File(home, "Library/Application Support/otonaru")
         else -> File(home, ".config/otonaru")
-    }
-    // 1.2.0 までの macOS は ~/.config に置いていたので移す
-    if (mac) moveLegacySettings(File(home, ".config/otonaru").absolutePath, configDir.absolutePath)
-    val library = Library(File(home, "Music/otonaru").absolutePath, configDir.absolutePath)
+    }.absolutePath
+    // 1.2.0 までの macOS は ~/.config に置いていたので移す（移せなければ元の場所を使い続ける）
+    val configDir = if (mac) settingsDir(File(home, ".config/otonaru").absolutePath, preferred) else preferred
+    val library = Library(File(home, "Music/otonaru").absolutePath, configDir)
     val player = runCatching { VlcPlayer() }
     val icon = BitmapPainter(Image.makeFromEncoded(ClassLoader.getSystemResourceAsStream("icon.png")!!.readBytes()).toComposeImageBitmap())
 
