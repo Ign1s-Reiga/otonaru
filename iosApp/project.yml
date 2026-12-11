@@ -1,7 +1,7 @@
 # XcodeGen 定義。Mac で `./generate.sh` を実行すると Otonaru.xcodeproj が生成される。
 name: Otonaru
 options:
-  bundleIdPrefix: app.otonaru
+  bundleIdPrefix: net.reiga7953
   deploymentTarget:
     iOS: "26.0" # Liquid Glass (glassEffect / tabViewBottomAccessory) は iOS 26 以降
 settings:
@@ -26,7 +26,7 @@ targets:
           UIApplicationSupportsMultipleScenes: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.otonaru
+        PRODUCT_BUNDLE_IDENTIFIER: net.reiga7953.otonaru
         MARKETING_VERSION: ${OTONARU_VERSION}
         CURRENT_PROJECT_VERSION: ${OTONARU_BUILD}
         TARGETED_DEVICE_FAMILY: "1,2"

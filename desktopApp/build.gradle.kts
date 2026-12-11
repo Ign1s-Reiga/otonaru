@@ -15,7 +15,7 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "app.otonaru.desktop.MainKt"
+        mainClass = "net.reiga7953.otonaru.desktop.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "otonaru"
