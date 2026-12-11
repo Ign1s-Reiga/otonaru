@@ -2,12 +2,14 @@ import SwiftUI
 
 /// iPhone は下部のタブバー、iPad / Mac はファイルアプリのように左から出てくるサイドバー。
 struct RootView: View {
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    // 幅（size class）ではなく端末で決める。幅で切り替えると、iPad の分割表示や iPhone の横向きで
+    // 画面の作りごと入れ替わり、開いていた画面が全部閉じてしまう。狭い iPad ではサイドバーが一覧画面に畳まれる
+    private let usesSidebar = UIDevice.current.userInterfaceIdiom != .phone
     @State private var showsPlayer = false
 
     var body: some View {
         Group {
-            if sizeClass == .regular {
+            if usesSidebar {
                 SidebarRoot(showsPlayer: $showsPlayer)
             } else {
                 TabRoot(showsPlayer: $showsPlayer)
