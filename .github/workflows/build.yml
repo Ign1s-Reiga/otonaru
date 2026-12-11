@@ -38,7 +38,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew :desktopApp:createDistributable
+      # jpackage の失敗理由はログファイルにしか出ないので、失敗時に表示する
+      - shell: bash
+        run: ./gradlew :desktopApp:createDistributable || { cat desktopApp/build/compose/logs/*/*.txt; exit 1; }
       # upload-artifact は実行権限を落とすので、macOS / Linux で起動できるよう tar で固めてから上げる
       - shell: bash
         run: tar -C desktopApp/build/compose/binaries/main/app -cf otonaru-desktop.tar .
