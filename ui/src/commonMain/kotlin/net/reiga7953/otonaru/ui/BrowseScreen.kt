@@ -89,7 +89,7 @@ class BrowseModel(
         loadMore()
     }
 
-    /** 設定の語彙フィルターが変わったら一覧を取り直す。 */
+    /** 設定のグローバルフィルターが変わったら一覧を取り直す。 */
     fun onFilterChanged(filter: String) {
         if (filter == appliedFilter) return
         appliedFilter = filter

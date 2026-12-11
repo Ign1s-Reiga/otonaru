@@ -46,7 +46,7 @@ struct Strings {
         player: "プレイヤー", forwardSeek: "早送りの秒数", rewindSeek: "巻き戻しの秒数",
         seconds: { "\($0) 秒" },
         streamingQuality: "ストリーミング品質", qualityFirst: "音質優先", smoothFirst: "なめらかさ優先",
-        searchSettings: "検索", globalFilter: "語彙フィルター",
+        searchSettings: "検索", globalFilter: "グローバルフィルター",
         globalFilterHint: "一覧と検索に常にかける条件。検索キーワードと同じ書き方です（例: $-tag:タグ名$ で除外、$age:general$ で全年齢のみ）",
         playlists: "プレイリスト", addToPlaylist: "プレイリストに追加", newPlaylist: "新しいプレイリスト", create: "作成", close: "閉じる",
         worksCount: { "\($0) 作品" },

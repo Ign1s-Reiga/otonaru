@@ -7,7 +7,7 @@ struct BrowseView: View {
 
     var body: some View {
         WorkGrid { [order] page in try await app.library.works(page: page, order: order, keyword: nil) }
-            // 並び順か語彙フィルターが変わったら一覧を作り直す
+            // 並び順かグローバルフィルターが変わったら一覧を作り直す
             .id("\(order.name)|\(app.settings.globalFilter)")
             .navigationTitle("otonaru")
             .toolbar {
