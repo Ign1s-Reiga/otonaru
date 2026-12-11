@@ -48,3 +48,48 @@ class AsmrApiTest {
         assertEquals(LoginError.WRONG_CREDENTIALS, e.reason)
     }
 }
+
+class PlaylistApiTest {
+    private val json = headersOf(HttpHeaders.ContentType, "application/json")
+    private val requests = mutableListOf<String>()
+
+    private val api = AsmrApi(
+        client = HttpClient(MockEngine { req ->
+            requests += "${req.method.value} ${req.url.encodedPath}?${req.url.encodedQuery} ${(req.body as? io.ktor.http.content.TextContent)?.text.orEmpty()}"
+            when (req.url.encodedPath) {
+                "/api/playlist/get-work-exist-status-in-my-playlists" -> respond(
+                    """{"playlists":[{"id":"p1","name":"__SYS_PLAYLIST_MARKED","works_count":3,"exist":true,"extra":1},{"id":"p2","name":"夜","works_count":0,"exist":false}],"pagination":{"currentPage":1,"pageSize":100,"totalCount":2}}""",
+                    HttpStatusCode.OK, json,
+                )
+                else -> respond("{}", HttpStatusCode.OK, json)
+            }
+        }) {
+            expectSuccess = true
+            install(ContentNegotiation) { json(AsmrJson) }
+        },
+    ).apply { token = "t" }
+
+    @Test
+    fun parsesPlaylistsWithExistFlag() = runTest {
+        val page = api.playlistsContaining(42)
+
+        assertEquals(listOf(true, false), page.playlists.map { it.exist })
+        assertEquals(true, page.playlists[0].isSystem)
+        assertEquals(3, page.playlists[0].worksCount)
+        assertEquals("GET /api/playlist/get-work-exist-status-in-my-playlists?workID=42&page=1&pageSize=100&version=2 ", requests.single())
+    }
+
+    @Test
+    fun addAndRemoveSendTheWorkId() = runTest {
+        api.setInPlaylist("p2", 42, include = true)
+        api.setInPlaylist("p2", 42, include = false)
+
+        assertEquals(
+            listOf(
+                """POST /api/playlist/add-works-to-playlist? {"id":"p2","works":[42]}""",
+                """POST /api/playlist/remove-works-from-playlist? {"id":"p2","works":[42]}""",
+            ),
+            requests,
+        )
+    }
+}

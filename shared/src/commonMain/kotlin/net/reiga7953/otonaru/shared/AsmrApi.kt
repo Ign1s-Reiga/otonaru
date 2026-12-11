@@ -82,6 +82,39 @@ class AsmrApi(
         return client.get(url) { auth() }.body()
     }
 
+    // --- プレイリスト（要ログイン）。エンドポイントはサイトの Web 版と同じ ---
+
+    suspend fun playlists(page: Int): PlaylistsPage =
+        client.get(url("get-playlists", "page" to page, "pageSize" to PLAYLIST_PAGE_SIZE, "filterBy" to "all")) { auth() }.body()
+
+    suspend fun playlistWorks(id: String, page: Int): WorksPage =
+        client.get(url("get-playlist-works", "id" to id, "page" to page, "pageSize" to WORKS_PAGE_SIZE)) { auth() }.body()
+
+    /** 自分のプレイリストを、[workId] が入っているか（exist）付きで返す。 */
+    suspend fun playlistsContaining(workId: Int): PlaylistsPage =
+        client.get(url("get-work-exist-status-in-my-playlists", "workID" to workId, "page" to 1, "pageSize" to PLAYLIST_PAGE_SIZE, "version" to 2)) { auth() }.body()
+
+    suspend fun createPlaylist(name: String, locale: String) {
+        client.post(url("create-playlist")) {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(CreatePlaylistRequest(name, privacy = 0, locale, description = "", works = emptyList()))
+        }
+    }
+
+    suspend fun setInPlaylist(id: String, workId: Int, include: Boolean) {
+        client.post(url(if (include) "add-works-to-playlist" else "remove-works-from-playlist")) {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(PlaylistWorksRequest(id, listOf(workId)))
+        }
+    }
+
+    private fun url(action: String, vararg params: Pair<String, Any>) = URLBuilder(baseUrl).apply {
+        appendPathSegments("api", "playlist", action)
+        params.forEach { (key, value) -> parameters.append(key, value.toString()) }
+    }.buildString()
+
     /** オフライン用にそのまま保存できるよう生の JSON を返す。 */
     suspend fun tracksJson(workId: Int): String =
         client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "tracks", workId.toString()) }.buildString()) { auth() }
@@ -89,6 +122,8 @@ class AsmrApi(
 
     companion object {
         val DEFAULT_BASE_URL = Server.ORIGINAL.url
+        private const val PLAYLIST_PAGE_SIZE = 100
+        private const val WORKS_PAGE_SIZE = 24
     }
 }
 
@@ -101,5 +136,17 @@ private class LoginRequest(val name: String, val password: String)
 
 @Serializable
 private class LoginResponse(val token: String)
+
+@Serializable
+private class CreatePlaylistRequest(
+    val name: String,
+    val privacy: Int,
+    val locale: String,
+    val description: String,
+    val works: List<Int>,
+)
+
+@Serializable
+private class PlaylistWorksRequest(val id: String, val works: List<Int>)
 
 fun parseTracks(json: String): List<Track> = AsmrJson.decodeFromString<List<TrackNode>>(json).audioTracks()

@@ -45,17 +45,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.shared.Order
 import net.reiga7953.otonaru.shared.Work
+import net.reiga7953.otonaru.shared.WorksPage
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** 詳細画面から戻ってもリストとスクロール位置が残るよう、画面の外で状態を持つ。 */
-class BrowseModel(private val library: Library, private val scope: CoroutineScope) {
+/**
+ * ページ送りする作品一覧の状態。詳細画面から戻ってもリストとスクロール位置が残るよう、画面の外で持つ。
+ * ホーム（検索・並び順）とプレイリストの中身で共用し、取得方法だけ [fetch] で差し替える。
+ */
+class BrowseModel(
+    private val scope: CoroutineScope,
+    initialFilter: String = "",
+    private val fetch: suspend (page: Int, order: Order, keyword: String?) -> WorksPage,
+) {
     var keyword by mutableStateOf("")
     var order by mutableStateOf(Order.NEWEST)
         private set
@@ -69,7 +76,7 @@ class BrowseModel(private val library: Library, private val scope: CoroutineScop
     val grid = LazyGridState()
 
     private val seen = mutableSetOf<Int>()
-    private var appliedFilter = library.settings.value.globalFilter
+    private var appliedFilter = initialFilter
     private var page = 0
     private var job: kotlinx.coroutines.Job? = null
 
@@ -99,7 +106,7 @@ class BrowseModel(private val library: Library, private val scope: CoroutineScop
         error = null
         job = scope.launch {
             try {
-                val result = library.works(page + 1, order, keyword.ifBlank { null })
+                val result = fetch(page + 1, order, keyword.ifBlank { null })
                 // 新着が増えるとページ境界がずれて重複するので弾く（LazyGrid の key 重複も防ぐ）
                 works += result.works.filter { seen.add(it.id) }
                 page = result.pagination.currentPage
@@ -150,16 +157,23 @@ fun BrowseScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier 
                 FilterChip(selected = model.order == order, onClick = { model.search(order) }, label = { Text(s.label(order)) })
             }
         }
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(168.dp),
-            state = model.grid,
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(model.works, key = { it.id }) { WorkCard(it, onClick = { onOpen(it) }) }
-            item(span = { GridItemSpan(maxLineSpan) }) { Footer(model) }
-        }
+        WorksGrid(model, onOpen)
+    }
+}
+
+/** 作品カードのグリッド。末尾が見えたら次のページを読む。 */
+@Composable
+fun WorksGrid(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(168.dp),
+        state = model.grid,
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier,
+    ) {
+        items(model.works, key = { it.id }) { WorkCard(it, onClick = { onOpen(it) }) }
+        item(span = { GridItemSpan(maxLineSpan) }) { Footer(model) }
     }
 }
 

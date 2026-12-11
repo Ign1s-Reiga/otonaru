@@ -4,6 +4,7 @@ import SwiftUI
 
 extension Work: @retroactive Identifiable {}
 extension Track: @retroactive Identifiable {}
+extension Playlist: @retroactive Identifiable {}
 
 extension Order {
     static let all: [Order] = [.newest, .popular, .rating]

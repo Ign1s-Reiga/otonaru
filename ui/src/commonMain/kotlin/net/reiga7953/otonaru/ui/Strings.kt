@@ -5,6 +5,7 @@ import net.reiga7953.otonaru.shared.Language
 import net.reiga7953.otonaru.shared.LoginError
 import net.reiga7953.otonaru.shared.LoginException
 import net.reiga7953.otonaru.shared.Order
+import net.reiga7953.otonaru.shared.Playlist
 import net.reiga7953.otonaru.shared.StreamQuality
 import net.reiga7953.otonaru.shared.ThemeMode
 
@@ -66,6 +67,17 @@ class Strings(
     val globalFilterHint: String,
     val notSet: String,
     val save: String,
+    val playlists: String,
+    val addToPlaylist: String,
+    val newPlaylist: String,
+    val create: String,
+    val close: String,
+    val worksCount: (Int) -> String,
+    val loginRequired: String,
+    val loginRequiredHint: String,
+    val noPlaylists: String,
+    val likedPlaylist: String,
+    val markedPlaylist: String,
 )
 
 val JaStrings = Strings(
@@ -125,6 +137,17 @@ val JaStrings = Strings(
     globalFilterHint = "一覧と検索に常にかける条件。検索キーワードと同じ書き方です（例: \$-tag:タグ名\$ で除外、\$age:general\$ で全年齢のみ）",
     notSet = "未設定",
     save = "保存",
+    playlists = "プレイリスト",
+    addToPlaylist = "プレイリストに追加",
+    newPlaylist = "新しいプレイリスト",
+    create = "作成",
+    close = "閉じる",
+    worksCount = { "$it 作品" },
+    loginRequired = "プレイリストを使うにはログインしてください",
+    loginRequiredHint = "設定のアカウントからログインできます。プレイリストは asmr.one と同期されます",
+    noPlaylists = "プレイリストはありません",
+    likedPlaylist = "お気に入り",
+    markedPlaylist = "マーク済み",
 )
 
 val EnStrings = Strings(
@@ -184,6 +207,17 @@ val EnStrings = Strings(
     globalFilterHint = "Always applied to lists and searches. Same syntax as search keywords (e.g. \$-tag:name\$ to exclude, \$age:general\$ for all ages only)",
     notSet = "Not set",
     save = "Save",
+    playlists = "Playlists",
+    addToPlaylist = "Add to playlist",
+    newPlaylist = "New playlist",
+    create = "Create",
+    close = "Close",
+    worksCount = { if (it == 1) "1 work" else "$it works" },
+    loginRequired = "Log in to use playlists",
+    loginRequiredHint = "Log in from Account in Settings. Playlists are synced with asmr.one",
+    noPlaylists = "No playlists",
+    likedPlaylist = "Liked",
+    markedPlaylist = "Marked",
 )
 
 val ZhStrings = Strings(
@@ -243,6 +277,17 @@ val ZhStrings = Strings(
     globalFilterHint = "始终应用于列表和搜索，语法与搜索关键字相同（例：\$-tag:标签名\$ 排除，\$age:general\$ 仅全年龄）",
     notSet = "未设置",
     save = "保存",
+    playlists = "播放列表",
+    addToPlaylist = "添加到播放列表",
+    newPlaylist = "新建播放列表",
+    create = "创建",
+    close = "关闭",
+    worksCount = { "$it 部作品" },
+    loginRequired = "登录后即可使用播放列表",
+    loginRequiredHint = "可在设置的账户中登录。播放列表与 asmr.one 同步",
+    noPlaylists = "没有播放列表",
+    likedPlaylist = "我喜欢的",
+    markedPlaylist = "我标记的",
 )
 
 fun stringsFor(language: Language): Strings = when (language) {
@@ -268,6 +313,13 @@ fun Strings.label(theme: ThemeMode): String = when (theme) {
 fun Strings.label(quality: StreamQuality): String = when (quality) {
     StreamQuality.QUALITY -> qualityFirst
     StreamQuality.SMOOTH -> smoothFirst
+}
+
+/** サイトが自動で作るプレイリストは名前が内部キーなので訳して出す。 */
+fun Strings.name(playlist: Playlist): String = when (playlist.name) {
+    Playlist.LIKED -> likedPlaylist
+    Playlist.MARKED -> markedPlaylist
+    else -> playlist.name.removePrefix(Playlist.SYSTEM_PREFIX)
 }
 
 fun Strings.loginError(error: Throwable): String = when ((error as? LoginException)?.reason) {

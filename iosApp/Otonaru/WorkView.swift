@@ -7,6 +7,7 @@ struct WorkView: View {
     @Environment(AppModel.self) private var app
     @Environment(PlayerModel.self) private var player
     @State private var tracks: [Track]?
+    @State private var showsPlaylists = false
     @State private var error: String?
 
     var body: some View {
@@ -44,9 +45,13 @@ struct WorkView: View {
                 Button(app.strings.downloadAll, systemImage: "arrow.down.circle") {
                     if let tracks { app.library.download(work: work, tracks: tracks) }
                 }
+                if app.settings.userName != nil {
+                    Button(app.strings.addToPlaylist, systemImage: "text.badge.plus") { showsPlaylists = true }
+                }
             }
         }
         .task { await load() }
+        .sheet(isPresented: $showsPlaylists) { PlaylistPickerSheet(work: work) }
     }
 
     private var header: some View {

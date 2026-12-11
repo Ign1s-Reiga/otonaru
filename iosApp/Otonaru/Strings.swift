@@ -21,6 +21,9 @@ struct Strings {
     let seconds: (Int32) -> String
     let streamingQuality, qualityFirst, smoothFirst: String
     let searchSettings, globalFilter, globalFilterHint: String
+    let playlists, addToPlaylist, newPlaylist, create, close: String
+    let worksCount: (Int32) -> String
+    let loginRequired, loginRequiredHint, noPlaylists, likedPlaylist, markedPlaylist: String
 
     static let ja = Strings(
         home: "ホーム", downloads: "ダウンロード", settings: "設定", search: "検索",
@@ -44,7 +47,12 @@ struct Strings {
         seconds: { "\($0) 秒" },
         streamingQuality: "ストリーミング品質", qualityFirst: "音質優先", smoothFirst: "なめらかさ優先",
         searchSettings: "検索", globalFilter: "語彙フィルター",
-        globalFilterHint: "一覧と検索に常にかける条件。検索キーワードと同じ書き方です（例: $-tag:タグ名$ で除外、$age:general$ で全年齢のみ）"
+        globalFilterHint: "一覧と検索に常にかける条件。検索キーワードと同じ書き方です（例: $-tag:タグ名$ で除外、$age:general$ で全年齢のみ）",
+        playlists: "プレイリスト", addToPlaylist: "プレイリストに追加", newPlaylist: "新しいプレイリスト", create: "作成", close: "閉じる",
+        worksCount: { "\($0) 作品" },
+        loginRequired: "プレイリストを使うにはログインしてください",
+        loginRequiredHint: "設定のアカウントからログインできます。プレイリストは asmr.one と同期されます",
+        noPlaylists: "プレイリストはありません", likedPlaylist: "お気に入り", markedPlaylist: "マーク済み"
     )
 
     static let en = Strings(
@@ -69,7 +77,12 @@ struct Strings {
         seconds: { "\($0) seconds" },
         streamingQuality: "Streaming quality", qualityFirst: "Quality first", smoothFirst: "Smooth first",
         searchSettings: "Search", globalFilter: "Global filter",
-        globalFilterHint: "Always applied to lists and searches. Same syntax as search keywords (e.g. $-tag:name$ to exclude, $age:general$ for all ages only)"
+        globalFilterHint: "Always applied to lists and searches. Same syntax as search keywords (e.g. $-tag:name$ to exclude, $age:general$ for all ages only)",
+        playlists: "Playlists", addToPlaylist: "Add to playlist", newPlaylist: "New playlist", create: "Create", close: "Close",
+        worksCount: { $0 == 1 ? "1 work" : "\($0) works" },
+        loginRequired: "Log in to use playlists",
+        loginRequiredHint: "Log in from Account in Settings. Playlists are synced with asmr.one",
+        noPlaylists: "No playlists", likedPlaylist: "Liked", markedPlaylist: "Marked"
     )
 
     static let zh = Strings(
@@ -94,7 +107,12 @@ struct Strings {
         seconds: { "\($0) 秒" },
         streamingQuality: "串流音质", qualityFirst: "音质优先", smoothFirst: "流畅优先",
         searchSettings: "搜索", globalFilter: "全局筛选",
-        globalFilterHint: "始终应用于列表和搜索，语法与搜索关键字相同（例：$-tag:标签名$ 排除，$age:general$ 仅全年龄）"
+        globalFilterHint: "始终应用于列表和搜索，语法与搜索关键字相同（例：$-tag:标签名$ 排除，$age:general$ 仅全年龄）",
+        playlists: "播放列表", addToPlaylist: "添加到播放列表", newPlaylist: "新建播放列表", create: "创建", close: "关闭",
+        worksCount: { "\($0) 部作品" },
+        loginRequired: "登录后即可使用播放列表",
+        loginRequiredHint: "可在设置的账户中登录。播放列表与 asmr.one 同步",
+        noPlaylists: "没有播放列表", likedPlaylist: "我喜欢的", markedPlaylist: "我标记的"
     )
 
     static func of(_ language: Language) -> Strings {
@@ -123,6 +141,15 @@ struct Strings {
 
     func label(_ quality: StreamQuality) -> String {
         quality == .quality ? qualityFirst : smoothFirst
+    }
+
+    /// サイトが自動で作るプレイリストは名前が内部キーなので訳して出す。
+    func name(_ playlist: Playlist) -> String {
+        switch playlist.name {
+        case Playlist.companion.LIKED: likedPlaylist
+        case Playlist.companion.MARKED: markedPlaylist
+        default: String(playlist.name.trimmingPrefix(Playlist.companion.SYSTEM_PREFIX))
+        }
     }
 
     func loginError(_ error: Error) -> String {
