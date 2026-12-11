@@ -18,6 +18,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -89,5 +90,14 @@ class SegmentedDownloaderTest {
 
         assertContentEquals(data, read(dest))
         assertFalse(SystemFileSystem.exists(Path("$dest.part0")))
+    }
+
+    @Test
+    fun failsInsteadOfSavingAnErrorPage() = runTest {
+        val dest = tempDest()
+        val client = HttpClient(MockEngine { respond("Not Found", HttpStatusCode.NotFound) })
+
+        assertFailsWith<IllegalStateException> { SegmentedDownloader(client, retries = 1).download("https://x/a", dest) }
+        assertFalse(SystemFileSystem.exists(dest))
     }
 }

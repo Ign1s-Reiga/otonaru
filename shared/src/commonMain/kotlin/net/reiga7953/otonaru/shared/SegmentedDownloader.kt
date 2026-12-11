@@ -6,6 +6,7 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.isSuccess
 import io.ktor.utils.io.exhausted
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
@@ -121,6 +122,8 @@ class SegmentedDownloader(
         client.prepareGet(url) {
             if (ranged) header(HttpHeaders.Range, "bytes=${seg.start + have}-${seg.end}")
         }.execute { resp ->
+            // エラーページを音声として保存しないよう、成功以外は失敗にする（クライアントの expectSuccess に頼らない）
+            check(resp.status.isSuccess()) { "ダウンロードに失敗しました: ${resp.status}" }
             check(!ranged || resp.status == HttpStatusCode.PartialContent) { "Range 要求に ${resp.status} が返りました" }
             val body = resp.bodyAsChannel()
             SystemFileSystem.sink(seg.part, append = ranged).buffered().use { out ->
