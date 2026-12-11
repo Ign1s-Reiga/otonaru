@@ -22,6 +22,8 @@ compose.desktop {
             // suggestRuntimeModules の結果 + HTTPS (ECDHE) 用の jdk.crypto.ec
             modules("java.instrument", "java.management", "jdk.unsupported", "jdk.crypto.ec")
             packageVersion = version.toString()
+            // common/ のライセンス表記と、fetch-vlc.sh が置く <os>/vlc（同梱 libvlc）を配布物に入れる
+            appResourcesRootDir.set(project.layout.projectDirectory.dir("appResources"))
             windows { iconFile.set(project.file("icons/icon.ico")) }
             macOS {
                 bundleID = "net.reiga7953.otonaru"

@@ -53,6 +53,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      # Windows / macOS は libvlc を同梱して VLC のインストールを不要にする（Linux は何もしない）
+      - shell: bash
+        run: ./desktopApp/fetch-vlc.sh
       # jpackage の失敗理由はログファイルにしか出ないので、失敗時に表示する
       - shell: bash
         run: ./gradlew :desktopApp:createDistributable || { cat desktopApp/build/compose/logs/*/*.txt; exit 1; }
