@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -194,7 +195,8 @@ private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit, wide: Boo
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     WorkInfo(work, onSearch)
-                    if (actions != null) Box(Modifier.padding(top = 16.dp)) { actions() }
+                    // ボタンは押しやすさのため上下に 4dp の余白を持つので、その分下げて見た目の下端をカバーにそろえる
+                    if (actions != null) Box(Modifier.padding(top = 16.dp).offset(y = 4.dp)) { actions() }
                 }
             }
         } else {
