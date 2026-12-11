@@ -29,6 +29,7 @@ class AndroidPlayer(context: Context) : AudioPlayer, AutoCloseable {
     private val scope = MainScope()
     private val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
     private var controller: MediaController? = null
+    private var pending: Pair<List<QueueItem>, Int>? = null // 接続前に押された再生
 
     init {
         future.addListener({
@@ -37,6 +38,8 @@ class AndroidPlayer(context: Context) : AudioPlayer, AutoCloseable {
                     override fun onEvents(player: Player, events: Player.Events) = sync()
                 })
             }
+            pending?.let { (queue, index) -> play(queue, index) }
+            pending = null
             sync()
         }, ContextCompat.getMainExecutor(context))
         // 再生位置はイベントで来ないので再生中だけポーリング
@@ -64,7 +67,7 @@ class AndroidPlayer(context: Context) : AudioPlayer, AutoCloseable {
     }
 
     override fun play(queue: List<QueueItem>, index: Int) {
-        val c = controller ?: return
+        val c = controller ?: run { pending = queue to index; return }
         c.setMediaItems(queue.map { it.toMediaItem() }, index, 0)
         c.prepare()
         c.play()
