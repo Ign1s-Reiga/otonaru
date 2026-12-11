@@ -1,0 +1,118 @@
+package app.otonaru.shared
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.readString
+import kotlinx.io.writeString
+
+/**
+ * 画面から使う唯一の入口。API・オフライン保存・ダウンロードキューをまとめる。
+ *
+ * 保存レイアウト: `<root>/<workId>/{work.json, tracks.json, <フォルダ>/<ファイル>}`
+ */
+class Library(rootPath: String, baseUrl: String) {
+    constructor(rootPath: String) : this(rootPath, AsmrApi.DEFAULT_BASE_URL)
+
+    private val root = Path(rootPath)
+    private val api = AsmrApi(baseUrl)
+    private val downloader = SegmentedDownloader(api.client)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val fileSlots = Semaphore(MAX_PARALLEL_FILES)
+
+    private val _progress = MutableStateFlow<Map<String, Float>>(emptyMap())
+
+    /** ダウンロード中のトラック id → 0..1。失敗は -1。完了すると消える（以後は [localPath] が非 null）。 */
+    val progress: StateFlow<Map<String, Float>> = _progress.asStateFlow()
+
+    @Throws(Exception::class)
+    suspend fun works(page: Int, order: Order, keyword: String?): WorksPage = api.works(page, order, keyword)
+
+    /** ネットワーク優先。オフライン時はダウンロード済み作品の保存済みトラック一覧を使う。 */
+    @Throws(Exception::class)
+    suspend fun tracks(work: Work): List<Track> {
+        val cache = Path(workDir(work), TRACKS_FILE)
+        val json = try {
+            api.tracksJson(work.id).also { if (SystemFileSystem.exists(workDir(work))) writeText(cache, it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (SystemFileSystem.exists(cache)) readText(cache) else throw e
+        }
+        return parseTracks(json)
+    }
+
+    fun localPath(work: Work, track: Track): String? =
+        fileOf(work, track).takeIf { SystemFileSystem.exists(it) }?.toString()
+
+    fun downloadedWorks(): List<Work> {
+        if (!SystemFileSystem.exists(root)) return emptyList()
+        return SystemFileSystem.list(root).mapNotNull { dir ->
+            val meta = Path(dir, WORK_FILE)
+            if (!SystemFileSystem.exists(meta)) return@mapNotNull null
+            runCatching { AsmrJson.decodeFromString<Work>(readText(meta)) }.getOrNull()
+        }
+    }
+
+    /** 未取得・失敗済みのトラックだけをキューに積む。同時に落とすファイル数は [MAX_PARALLEL_FILES]。 */
+    fun download(work: Work, tracks: List<Track>) {
+        SystemFileSystem.createDirectories(workDir(work))
+        writeText(Path(workDir(work), WORK_FILE), AsmrJson.encodeToString(Work.serializer(), work))
+        scope.launch {
+            runCatching { writeText(Path(workDir(work), TRACKS_FILE), api.tracksJson(work.id)) }
+        }
+
+        tracks.filter { localPath(work, it) == null && (_progress.value[it.id] ?: -1f) < 0f }.forEach { track ->
+            _progress.update { it + (track.id to 0f) }
+            scope.launch {
+                try {
+                    fileSlots.withPermit {
+                        downloader.download(track.downloadUrl, fileOf(work, track)) { done, total ->
+                            if (total > 0) setProgress(track.id, (done * 100 / total) / 100f)
+                        }
+                    }
+                    _progress.update { it - track.id }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _progress.update { it + (track.id to -1f) }
+                }
+            }
+        }
+    }
+
+    // 1% 刻みでだけ通知して UI の再描画を抑える
+    private fun setProgress(id: String, value: Float) =
+        _progress.update { if (it[id] == value) it else it + (id to value) }
+
+    private fun workDir(work: Work) = Path(root, work.id.toString())
+
+    private fun fileOf(work: Work, track: Track) =
+        Path(workDir(work), *track.relativePath.split('/').map(::safeName).toTypedArray())
+
+    private fun writeText(path: Path, text: String) =
+        SystemFileSystem.sink(path).buffered().use { it.writeString(text) }
+
+    private fun readText(path: Path) = SystemFileSystem.source(path).buffered().use { it.readString() }
+
+    private companion object {
+        const val MAX_PARALLEL_FILES = 2
+        const val WORK_FILE = "work.json"
+        const val TRACKS_FILE = "tracks.json"
+    }
+}
+
+/** Windows / iOS で使えない文字を置き換える。 */
+internal fun safeName(name: String): String =
+    name.replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1F]"), "_").trimEnd('.', ' ').ifEmpty { "_" }

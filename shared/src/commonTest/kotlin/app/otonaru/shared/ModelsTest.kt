@@ -24,3 +24,12 @@ class ModelsTest {
         assertEquals("s3", tracks[1].downloadUrl) // download URL が無ければ stream URL
     }
 }
+
+class SafeNameTest {
+    @Test
+    fun replacesCharactersInvalidOnWindows() {
+        assertEquals("a_b_c", safeName("a:b?c"))
+        assertEquals("track", safeName("track. "))
+        assertEquals("_", safeName(""))
+    }
+}
