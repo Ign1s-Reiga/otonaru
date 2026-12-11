@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 include(":shared")
 include(":ui")
 include(":androidApp")
+include(":desktopApp")
