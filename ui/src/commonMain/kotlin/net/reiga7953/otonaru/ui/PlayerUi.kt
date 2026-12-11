@@ -112,17 +112,18 @@ fun PlayerSheet(state: PlayerState, player: AudioPlayer, rewindSeconds: Int, for
                     Text(formatTime(state.durationMs), style = MaterialTheme.typography.labelMedium)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // 5 つで 296dp。幅 360dp の端末でもシートの余白（左右 24dp）の内側に収まる大きさにする
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { player.seekTo((state.positionMs - rewindSeconds * 1000L).coerceAtLeast(0)) }) {
                     Icon(rewindIcon(rewindSeconds), contentDescription = s.rewindBy(rewindSeconds))
                 }
-                FilledTonalIconButton(onClick = player::previous, modifier = Modifier.size(56.dp)) {
+                FilledTonalIconButton(onClick = player::previous, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Filled.SkipPrevious, contentDescription = s.previous)
                 }
-                FilledIconButton(onClick = player::toggle, modifier = Modifier.size(80.dp)) {
-                    PlayPauseIcon(state.playing, Modifier.size(40.dp))
+                FilledIconButton(onClick = player::toggle, modifier = Modifier.size(72.dp)) {
+                    PlayPauseIcon(state.playing, Modifier.size(36.dp))
                 }
-                FilledTonalIconButton(onClick = player::next, modifier = Modifier.size(56.dp)) {
+                FilledTonalIconButton(onClick = player::next, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Filled.SkipNext, contentDescription = s.next)
                 }
                 IconButton(onClick = {
