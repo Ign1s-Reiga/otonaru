@@ -8,7 +8,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "app.otonaru.shared"
+        namespace = "net.reiga7953.otonaru.shared"
         compileSdk { version = release(37) { minorApiLevel = 1 } } // Compose 1.13 / Coil 3.7 が 37.1 以上を要求
         minSdk = 26
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
