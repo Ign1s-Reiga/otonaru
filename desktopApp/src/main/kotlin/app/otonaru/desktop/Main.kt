@@ -1,0 +1,40 @@
+package app.otonaru.desktop
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import app.otonaru.shared.Library
+import app.otonaru.ui.OtonaruApp
+import app.otonaru.ui.OtonaruTheme
+import java.io.File
+
+fun main() {
+    val library = Library(File(System.getProperty("user.home"), "Music/otonaru").absolutePath)
+    val player = runCatching { VlcPlayer() }
+
+    application {
+        Window(
+            onCloseRequest = { player.getOrNull()?.close(); exitApplication() },
+            title = "otonaru",
+            state = rememberWindowState(width = 1100.dp, height = 780.dp),
+        ) {
+            player.fold(
+                onSuccess = { OtonaruApp(library, it) },
+                onFailure = {
+                    OtonaruTheme {
+                        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                            Text("再生には VLC 3.x (64bit) が必要です。https://www.videolan.org からインストールしてください。\n\n${it.message}")
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
