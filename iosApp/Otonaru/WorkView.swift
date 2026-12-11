@@ -11,6 +11,8 @@ struct WorkView: View {
     @State private var showsPlaylists = false
     @State private var search: SearchQuery?
     @State private var showsDetails = false
+    /// 開いているフォルダー（作品ルートからの相対パス。ルートは ""）
+    @State private var path = ""
     @State private var error: String?
 
     var body: some View {
@@ -20,9 +22,28 @@ struct WorkView: View {
 
             Section(app.strings.tracks) {
                 if let tracks {
-                    ForEach(tracks) { track in
+                    // 作品のフォルダー階層をたどる
+                    let folder = ModelsKt.folder(tracks, path: path)
+                    if let parent = folder.parent {
+                        Button { path = parent } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(app.strings.parentFolder)
+                                    Text(folder.path).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                            } icon: {
+                                Image(systemName: "arrow.up")
+                            }
+                        }
+                    }
+                    ForEach(folder.folders, id: \.self) { name in
+                        Button { path = folder.child(name: name) } label: {
+                            Label(name, systemImage: "folder.fill")
+                        }
+                    }
+                    ForEach(folder.tracks) { track in
                         TrackRow(work: work, track: track, isCurrent: player.current?.id == track.id) {
-                            play(track, in: tracks)
+                            play(track, in: folder.tracks)
                         }
                     }
                 } else if let error {
@@ -43,8 +64,13 @@ struct WorkView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                // 開いているフォルダーの音声を流す（フォルダーしか無い階層では作品全体）
                 Button(app.strings.playAll, systemImage: "play.fill") {
-                    if let tracks, let first = tracks.first { play(first, in: tracks) }
+                    if let tracks {
+                        let inFolder = ModelsKt.folder(tracks, path: path).tracks
+                        let queue = inFolder.isEmpty ? tracks : inFolder
+                        if let first = queue.first { play(first, in: queue) }
+                    }
                 }
                 Button(app.strings.downloadAll, systemImage: "arrow.down.circle") {
                     if let tracks { app.library.download(work: work, tracks: tracks) }
@@ -283,9 +309,8 @@ private struct TrackRow: View {
     }
 
     private var detail: String {
-        [track.folder, Duration.seconds(track.duration).formatted(.time(pattern: .minuteSecond))]
-            .filter { !$0.isEmpty }
-            .joined(separator: " · ")
+        // フォルダーは開いている階層で分かるので、時間だけ出す
+        Duration.seconds(track.duration).formatted(.time(pattern: .minuteSecond))
     }
 
     @ViewBuilder private var downloadState: some View {

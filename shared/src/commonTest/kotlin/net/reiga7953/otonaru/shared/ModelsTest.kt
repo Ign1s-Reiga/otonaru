@@ -25,6 +25,25 @@ class ModelsTest {
     }
 }
 
+class FolderTest {
+    private fun track(folder: String, title: String) = Track("$folder/$title", title, folder, "s", "d", 1.0, 1)
+    private val tracks = listOf(track("", "intro.mp3"), track("MP3", "01.mp3"), track("MP3/Bonus", "b.mp3"), track("WAV", "01.wav"), track("MP3B", "x.mp3"))
+
+    @Test
+    fun listsFoldersAndTracksOfOneLevel() {
+        val root = tracks.folder("")
+        assertEquals(listOf("MP3", "WAV", "MP3B"), root.folders)
+        assertEquals(listOf("intro.mp3"), root.tracks.map { it.title })
+        assertEquals(null, root.parent)
+
+        val mp3 = tracks.folder(root.child("MP3"))
+        assertEquals(listOf("Bonus"), mp3.folders) // MP3B は MP3 の中ではない
+        assertEquals(listOf("01.mp3"), mp3.tracks.map { it.title })
+        assertEquals("", mp3.parent)
+        assertEquals("MP3", tracks.folder(mp3.child("Bonus")).parent)
+    }
+}
+
 class WorkJsonTest {
     @Test
     fun toleratesNullTagNames() {

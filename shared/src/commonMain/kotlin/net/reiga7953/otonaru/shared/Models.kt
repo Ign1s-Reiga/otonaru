@@ -99,6 +99,22 @@ data class Track(
     val relativePath: String get() = if (folder.isEmpty()) title else "$folder/$title"
 }
 
+/** 作品のフォルダー階層の 1 階層ぶん。[path] は作品ルートからの相対パス（ルートは ""）。音声の無いフォルダーは出さない。 */
+data class Folder(val path: String, val folders: List<String>, val tracks: List<Track>) {
+    val parent: String? get() = if (path.isEmpty()) null else path.substringBeforeLast('/', "")
+
+    fun child(name: String): String = if (path.isEmpty()) name else "$path/$name"
+}
+
+/** 作品のトラックのうち、[path] のフォルダーの中身（直下のフォルダー名と音声）。 */
+fun List<Track>.folder(path: String): Folder {
+    val prefix = if (path.isEmpty()) "" else "$path/"
+    val folders = mapNotNull { track ->
+        track.folder.takeIf { it.startsWith(prefix) && it.length > prefix.length }?.substring(prefix.length)?.substringBefore('/')
+    }.distinct()
+    return Folder(path, folders, filter { it.folder == path })
+}
+
 internal fun List<TrackNode>.audioTracks(folder: String = ""): List<Track> = flatMap { node ->
     when (node.type) {
         "folder" -> node.children.audioTracks(if (folder.isEmpty()) node.title else "$folder/${node.title}")

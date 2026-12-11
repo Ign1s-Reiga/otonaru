@@ -29,12 +29,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Mic
@@ -69,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.shared.Track
 import net.reiga7953.otonaru.shared.Work
+import net.reiga7953.otonaru.shared.folder
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 
@@ -102,14 +106,18 @@ fun WorkScreen(
     if (showPlaylists) PlaylistPickerDialog(library, work, onDismiss = { showPlaylists = false })
 
     val list = tracks
-    fun play(index: Int) = list?.let { queue ->
+    // 作品のフォルダー階層をたどる。戻る操作は、作品を閉じる前にまず上のフォルダーへ
+    var path by remember(work.id) { mutableStateOf("") }
+    val folder = list?.folder(path)
+    PlatformBackHandler(enabled = folder?.parent != null) { path = folder?.parent.orEmpty() }
+    fun play(queue: List<Track>, index: Int) =
         player.play(queue.map { QueueItem(it.id, it.title, work.name, work.mainCoverUrl, library.playbackUri(work, it)) }, index)
-    }
     // トラック一覧が届いたら出すボタン。幅が広いときはヘッダーの中（タグの下）、狭いときはヘッダーの下に置く
     val actions: (@Composable () -> Unit)? = if (list == null) null else {
         {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { play(0) }, enabled = list.isNotEmpty()) {
+                // 開いているフォルダーの音声を流す（フォルダーしか無い階層では作品全体）
+                Button(onClick = { play(folder?.tracks.orEmpty().ifEmpty { list }, 0) }, enabled = list.isNotEmpty()) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null)
                     Text(s.play)
                 }
@@ -133,18 +141,31 @@ fun WorkScreen(
             item { WorkHeader(work, onSearch, wide, actions) }
             val failure = error
             when {
-                list != null -> {
+                list != null && folder != null -> {
                     if (!wide && actions != null) item { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { actions() } }
-                    itemsIndexed(list, key = { _, t -> t.id }) { index, track ->
+                    folder.parent?.let { parent ->
+                        item(key = "..") {
+                            ListItem(
+                                headlineContent = { Text(s.parentFolder) },
+                                supportingContent = { Text(folder.path, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                leadingContent = { Icon(Icons.Filled.ArrowUpward, contentDescription = null) },
+                                modifier = Modifier.clickable { path = parent },
+                            )
+                        }
+                    }
+                    items(folder.folders, key = { "folder:$it" }) { name ->
+                        ListItem(
+                            headlineContent = { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            leadingContent = { Icon(Icons.Filled.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                            modifier = Modifier.clickable { path = folder.child(name) },
+                        )
+                    }
+                    itemsIndexed(folder.tracks, key = { _, t -> t.id }) { index, track ->
                         val playing = state.item?.id == track.id
                         ListItem(
                             headlineContent = { Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
-                                Text(
-                                    listOf(track.folder, formatTime((track.duration * 1000).toLong())).filter { it.isNotEmpty() }.joinToString(" · "),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Text(formatTime((track.duration * 1000).toLong()), maxLines = 1)
                             },
                             leadingContent = {
                                 Icon(
@@ -161,7 +182,7 @@ fun WorkScreen(
                                 )
                             },
                             colors = if (playing) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
-                            modifier = Modifier.clickable { play(index) },
+                            modifier = Modifier.clickable { play(folder.tracks, index) },
                         )
                     }
                 }
