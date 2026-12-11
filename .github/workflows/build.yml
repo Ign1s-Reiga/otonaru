@@ -1,0 +1,73 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :shared:jvmTest :androidApp:assembleDebug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: otonaru-android
+          path: androidApp/build/outputs/apk/debug/*.apk
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :desktopApp:createDistributable
+      # upload-artifact は実行権限を落とすので、macOS / Linux で起動できるよう tar で固めてから上げる
+      - shell: bash
+        run: tar -C desktopApp/build/compose/binaries/main/app -cf otonaru-desktop.tar .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: otonaru-desktop-${{ runner.os }}
+          path: otonaru-desktop.tar
+
+  ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: brew install xcodegen
+      - run: ./iosApp/generate.sh
+      - run: >
+          xcodebuild -project iosApp/Otonaru.xcodeproj -scheme Otonaru
+          -configuration Release -sdk iphoneos -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO build
+      # 未署名 IPA。AltStore / SideStore などで署名し直してインストールする
+      - run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Otonaru.app Payload/
+          zip -qry otonaru-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: otonaru-ios-unsigned
+          path: otonaru-unsigned.ipa
