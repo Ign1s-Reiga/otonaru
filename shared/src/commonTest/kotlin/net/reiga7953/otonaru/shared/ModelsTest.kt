@@ -35,6 +35,29 @@ class WorkJsonTest {
         assertEquals("", work.name)
         assertEquals("萌え", work.tags.single().label(Language.JA))
     }
+
+    @Test
+    fun readsWorkDetails() {
+        val json = """
+            {"id":1,"title":"t","price":1188,"review_count":197,"rate_count":15128,"has_subtitle":true,
+             "rate_count_detail":[{"review_point":5,"count":14317,"ratio":94}],"age_category_string":"general",
+             "source_url":"https://www.dlsite.com/maniax/work/=/product_id/RJ1.html","create_date":"2022-07-30",
+             "other_language_editions_in_db":[{"id":2,"lang":"English","title":"t (EN)","source_id":"RJ2","is_original":true}],
+             "language_editions":null,"translation_info":null}
+        """.trimIndent()
+
+        val work = AsmrJson.decodeFromString<Work>(json)
+
+        assertEquals(1188, work.price)
+        assertEquals(RateCount(5, 14317, 94), work.rateCountDetail.single())
+        assertEquals("general", work.ageCategory)
+        assertEquals(LanguageEdition(2, "English", "t (EN)", "RJ2"), work.otherEditions.single())
+        assertEquals(0, AsmrJson.decodeFromString<Work>("""{"id":1,"title":"t","rate_count_detail":null}""").rateCountDetail.size)
+        assertEquals(work.sourceUrl, work.dlsiteUrl)
+        listOf("http://www.dlsite.com/x", "javascript:alert(1)", "https://dlsite.com.evil.example/x", "https://evil.example/dlsite.com/").forEach {
+            assertEquals(null, work.copy(sourceUrl = it).dlsiteUrl, it)
+        }
+    }
 }
 
 class SafeNameTest {

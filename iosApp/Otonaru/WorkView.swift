@@ -10,6 +10,7 @@ struct WorkView: View {
     @State private var tracks: [Track]?
     @State private var showsPlaylists = false
     @State private var search: SearchQuery?
+    @State private var showsDetails = false
     @State private var error: String?
 
     var body: some View {
@@ -55,6 +56,7 @@ struct WorkView: View {
         }
         .task { await load() }
         .sheet(isPresented: $showsPlaylists) { PlaylistPickerSheet(work: work) }
+        .sheet(isPresented: $showsDetails) { WorkDetailsSheet(work: work) }
     }
 
     private var header: some View {
@@ -84,6 +86,33 @@ struct WorkView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(work.title)
                 .font(.title3.bold())
+            let details = [
+                work.releaseDate,
+                work.duration.map { formatDuration(Double(truncating: $0)) } ?? "",
+                work.price > 0 ? "\(work.price) JPY" : "",
+            ].filter { !$0.isEmpty }
+            if !details.isEmpty {
+                Text(details.joined(separator: " · "))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            // サイトの作品ページと同じく年齢指定・字幕・他の言語版を出す。評価・販売数・DLsite へのリンクなどは「作品詳細」に
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if let age = app.strings.age(work.ageCategory) { InfoLabel(text: age) }
+                    if work.hasSubtitle { InfoLabel(text: app.strings.subtitles) }
+                    ForEach(work.otherEditions, id: \.id) { edition in
+                        Button { search = SearchQuery(title: edition.lang, keyword: edition.sourceId) } label: {
+                            Label(edition.lang, systemImage: "character.bubble").font(.subheadline)
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                    Button { showsDetails = true } label: {
+                        Label(app.strings.workDetails, systemImage: "info.circle").font(.subheadline)
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
             // サークル・CV・タグはサイトの検索構文（$circle:名前$ など）で絞り込む。
             // List の 1 行に複数のボタンを置くので borderless にして、押したものだけが反応するようにする
             if !work.name.isEmpty {
@@ -140,6 +169,81 @@ struct WorkView: View {
             }
         }
         player.play(items, at: items.firstIndex { $0.id == track.id } ?? 0)
+    }
+}
+
+private func formatDuration(_ seconds: Double) -> String {
+    Duration.seconds(seconds).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
+}
+
+/// 押せない小さな札（年齢指定・字幕あり）。
+private struct InfoLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption.bold())
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .foregroundStyle(Palette.onSecondaryContainer)
+            .background(Palette.secondaryContainer, in: .rect(cornerRadius: 6))
+    }
+}
+
+/// サイトの作品ページにある情報をすべて見せるシート。DLsite の作品ページも開ける。
+private struct WorkDetailsSheet: View {
+    let work: Work
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let s = app.strings
+        NavigationStack {
+            List {
+                Section {
+                    Text(work.title).font(.headline)
+                    row(s.workNumber, work.sourceId)
+                    row(s.circle, work.name)
+                    row(s.voiceActors, work.vaNames)
+                    row(s.releaseDate, work.releaseDate)
+                    row(s.addedDate, work.createDate)
+                    row(s.durationLabel, work.duration.map { formatDuration(Double(truncating: $0)) } ?? "")
+                    row(s.priceLabel, work.price > 0 ? "\(work.price) JPY" : "")
+                    row(s.sales, "\(work.dlCount)")
+                    row(s.reviewCount, "\(work.reviewCount)")
+                    row(s.ageRating, s.age(work.ageCategory) ?? "")
+                    row(s.subtitleLabel, work.hasSubtitle ? s.yes : s.no)
+                    row(s.otherLanguages, work.otherEditions.map { "\($0.lang)（\($0.sourceId)）" }.joined(separator: "\n"))
+                }
+                if work.rateCount > 0 {
+                    // 星ごとの人数（サイトの評価の内訳と同じ）
+                    Section("\(s.ratingLabel)  ★ \(work.rating.formatted())（\(work.rateCount)）") {
+                        ForEach(work.rateCountDetail.sorted { $0.point > $1.point }, id: \.point) { rate in
+                            HStack(spacing: 8) {
+                                Text("\(rate.point)★").font(.caption).frame(width: 32, alignment: .leading)
+                                ProgressView(value: Double(rate.ratio), total: 100).tint(Palette.primary)
+                                Text("\(rate.count)").font(.caption).monospacedDigit().frame(width: 56, alignment: .trailing)
+                            }
+                        }
+                    }
+                }
+                if let url = work.dlsiteUrl.flatMap(URL.init(string:)) {
+                    Section {
+                        Link(destination: url) { Label(s.openDlsite, systemImage: "safari") }
+                    }
+                }
+            }
+            .navigationTitle(s.workDetails)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(s.close) { dismiss() } }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ label: String, _ value: String) -> some View {
+        if !value.isEmpty { LabeledContent(label, value: value) }
     }
 }
 

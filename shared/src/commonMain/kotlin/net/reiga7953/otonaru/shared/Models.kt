@@ -26,9 +26,35 @@ data class Work(
     @SerialName("dl_count") val dlCount: Int = 0,
     val duration: Int? = null,
     @SerialName("release") val releaseDate: String = "",
+    /** 円 */
+    val price: Int = 0,
+    @SerialName("review_count") val reviewCount: Int = 0,
+    @SerialName("rate_count") val rateCount: Int = 0,
+    @SerialName("rate_count_detail") val rateCountDetail: List<RateCount> = emptyList(),
+    @SerialName("has_subtitle") val hasSubtitle: Boolean = false,
+    /** general / r15 / adult */
+    @SerialName("age_category_string") val ageCategory: String = "",
+    /** DLsite の作品ページ */
+    @SerialName("source_url") val sourceUrl: String = "",
+    /** asmr.one に登録された日 */
+    @SerialName("create_date") val createDate: String = "",
+    /** asmr.one にある、同じ作品の別の言語版 */
+    @SerialName("other_language_editions_in_db") val otherEditions: List<LanguageEdition> = emptyList(),
 ) {
     val vaNames: String get() = vas.joinToString(" / ") { it.name }
+
+    /** 開いてよい DLsite の作品ページ。サーバーの返す URL をそのまま開かず、https の dlsite.com だけに絞る。 */
+    val dlsiteUrl: String? get() = sourceUrl.takeIf { DLSITE_URL.matches(it) }
 }
+
+private val DLSITE_URL = Regex("""https://([a-z0-9-]+\.)*dlsite\.com/\S*""")
+
+/** 星 [point] を付けた人数と割合（%）。 */
+@Serializable
+data class RateCount(@SerialName("review_point") val point: Int, val count: Int = 0, val ratio: Int = 0)
+
+@Serializable
+data class LanguageEdition(val id: Int, val lang: String = "", val title: String = "", @SerialName("source_id") val sourceId: String = "")
 
 @Serializable
 data class Va(val id: String, val name: String)
