@@ -3,7 +3,9 @@ package net.reiga7953.otonaru.shared
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.cache.HttpCache
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -74,6 +76,26 @@ class HttpCacheTest {
         api.works()
         api.works()
         assertEquals(3, requests) // 一覧は Cache-Control が無いので毎回取りに行く
+    }
+
+    @Test
+    fun storageForgetsTheLeastRecentlyUsedUrl() = runTest {
+        var requests = 0
+        val client = HttpClient(MockEngine {
+            requests++
+            respond("[]", HttpStatusCode.OK, headersOf(HttpHeaders.CacheControl, "max-age=14400"))
+        }) { install(HttpCache) { publicStorage(BoundedCacheStorage(maxUrls = 2)) } }
+
+        client.get("https://x/api/tracks/1")
+        client.get("https://x/api/tracks/2")
+        client.get("https://x/api/tracks/1") // キャッシュから。1 が最近使った側になる
+        assertEquals(2, requests)
+
+        client.get("https://x/api/tracks/3") // 上限を超えたので 2 を忘れる
+        client.get("https://x/api/tracks/1")
+        assertEquals(3, requests)
+        client.get("https://x/api/tracks/2")
+        assertEquals(4, requests)
     }
 }
 
