@@ -100,4 +100,19 @@ class SegmentedDownloaderTest {
         assertFailsWith<IllegalStateException> { SegmentedDownloader(client, retries = 1).download("https://x/a", dest) }
         assertFalse(SystemFileSystem.exists(dest))
     }
+
+    @Test
+    fun keepsPartsWhenTheServerFailsTemporarily() = runTest {
+        val dest = tempDest()
+        SystemFileSystem.sink(Path("$dest.part0")).buffered().use { it.write(data, 0, 1000) }
+        SystemFileSystem.sink(Path("$dest.meta")).buffered().use { it.writeString("${data.size}") }
+        val client = HttpClient(MockEngine { respond("Service Unavailable", HttpStatusCode.ServiceUnavailable) })
+
+        assertFailsWith<IllegalStateException> { SegmentedDownloader(client, connections = 1).download("https://x/a", dest) }
+        assertEquals(1000L, SystemFileSystem.metadataOrNull(Path("$dest.part0"))?.size) // 次回はここから再開できる
+
+        SegmentedDownloader(server(), connections = 1).download("https://x/a", dest)
+        assertContentEquals(data, read(dest))
+        assertEquals("bytes=1000-${data.size - 1}", ranges.last())
+    }
 }
