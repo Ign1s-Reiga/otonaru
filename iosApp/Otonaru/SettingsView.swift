@@ -15,25 +15,46 @@ extension ThemeMode {
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
-    @State private var name = ""
-    @State private var password = ""
-    @State private var isLoggingIn = false
-    @State private var loginError: String?
+    @State private var showsLogin = false
 
     var body: some View {
         Form {
+            Section("アカウント") {
+                if let user = app.settings.userName {
+                    LabeledContent("ログイン中", value: user)
+                    Button("ログアウト", role: .destructive) { app.library.logout() }
+                } else {
+                    Button { showsLogin = true } label: {
+                        Label("asmr.one のアカウントでログイン", systemImage: "person.crop.circle")
+                    }
+                }
+            }
+
             Section("外観") {
                 Picker("テーマ", selection: Binding(get: { app.settings.theme }, set: { app.library.setTheme(theme: $0) })) {
                     ForEach(ThemeMode.all, id: \.self) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
+        }
+        .navigationTitle("設定")
+        .sheet(isPresented: $showsLogin) { LoginSheet() }
+    }
+}
 
-            Section {
-                if let user = app.settings.userName {
-                    LabeledContent("ログイン中", value: user)
-                    Button("ログアウト", role: .destructive) { app.library.logout() }
-                } else {
+/// ログインは独立した作業なので、HIG に沿ってシートに分け、確定・取消をツールバーに置く。
+private struct LoginSheet: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var password = ""
+    @State private var isLoggingIn = false
+    @State private var loginError: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
                     TextField("ユーザー名", text: $name)
                         .textContentType(.username)
                         .textInputAutocapitalization(.never)
@@ -41,20 +62,29 @@ struct SettingsView: View {
                     SecureField("パスワード", text: $password)
                         .textContentType(.password)
                         .onSubmit { Task { await login() } }
-                    Button {
-                        Task { await login() }
-                    } label: {
-                        if isLoggingIn { ProgressView() } else { Text("ログイン") }
-                    }
-                    .disabled(isLoggingIn || name.isEmpty || password.isEmpty)
+                } footer: {
+                    if let loginError { Text(loginError).foregroundStyle(.red) }
                 }
-            } header: {
-                Text("アカウント")
-            } footer: {
-                if let loginError { Text(loginError).foregroundStyle(.red) }
+            }
+            .navigationTitle("ログイン")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("キャンセル", role: .cancel) { dismiss() }
+                        .disabled(isLoggingIn)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if isLoggingIn {
+                        ProgressView()
+                    } else {
+                        Button("ログイン") { Task { await login() } }
+                            .disabled(name.isEmpty || password.isEmpty)
+                    }
+                }
             }
         }
-        .navigationTitle("設定")
+        .presentationDetents([.medium])
+        .interactiveDismissDisabled(isLoggingIn)
     }
 
     private func login() async {
@@ -63,8 +93,7 @@ struct SettingsView: View {
         defer { isLoggingIn = false }
         do {
             try await app.library.login(name: name, password: password)
-            password = ""
-            loginError = nil
+            dismiss()
         } catch {
             loginError = error.localizedDescription
         }
