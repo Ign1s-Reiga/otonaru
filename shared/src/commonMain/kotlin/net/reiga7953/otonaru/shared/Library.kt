@@ -60,6 +60,7 @@ class Library(rootPath: String, configDir: String) {
     fun setForwardSeconds(seconds: Int) = updateSettings { it.copy(forwardSeconds = seconds) }
     fun setRewindSeconds(seconds: Int) = updateSettings { it.copy(rewindSeconds = seconds) }
     fun setQuality(quality: StreamQuality) = updateSettings { it.copy(quality = quality) }
+    fun setGlobalFilter(filter: String) = updateSettings { it.copy(globalFilter = filter.trim()) }
 
     /** 失敗時は理由付きの [LoginException] を投げる。 */
     @Throws(Exception::class)
@@ -88,7 +89,7 @@ class Library(rootPath: String, configDir: String) {
 
     @Throws(Exception::class)
     suspend fun works(page: Int, order: Order, keyword: String?): WorksPage =
-        withAuthRetry { api.works(page, order, keyword) }
+        withAuthRetry { api.works(page, order, searchKeyword(settings.value.globalFilter, keyword)) }
 
     /** ネットワーク優先。オフライン時はダウンロード済み作品の保存済みトラック一覧を使う。 */
     @Throws(Exception::class)
@@ -179,6 +180,10 @@ class Library(rootPath: String, configDir: String) {
         const val SETTINGS_FILE = "settings.json"
     }
 }
+
+/** サイトと同じく、語彙フィルターを検索キーワードの前に付ける。どちらも空なら通常の一覧（null）。 */
+internal fun searchKeyword(filter: String, keyword: String?): String? =
+    listOfNotNull(filter, keyword).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
 
 /** 置き換えが起きた名前は別トラックと衝突しうるので、トラック ID を前に付けて一意にする。 */
 internal fun fileName(track: Track): String {

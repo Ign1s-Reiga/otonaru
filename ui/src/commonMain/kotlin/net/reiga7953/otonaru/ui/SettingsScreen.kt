@@ -59,6 +59,7 @@ fun SettingsScreen(library: Library, modifier: Modifier = Modifier) {
     val settings by library.settings.collectAsState()
     val s = LocalStrings.current
     var showLogin by rememberSaveable { mutableStateOf(false) }
+    var showFilter by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
         SectionTitle(s.account)
@@ -83,6 +84,13 @@ fun SettingsScreen(library: Library, modifier: Modifier = Modifier) {
         ChoiceRow(s.languageLabel, Language.entries, settings.language, { it.label }, library::setLanguage)
         ChoiceRow(s.server, Server.entries, settings.server, { it.label }, library::setServer)
 
+        SectionTitle(s.searchSettings)
+        ListItem(
+            headlineContent = { Text(s.globalFilter) },
+            supportingContent = { Text(settings.globalFilter.ifBlank { s.notSet }) },
+            modifier = Modifier.clickable { showFilter = true },
+        )
+
         SectionTitle(s.theme)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             ThemeMode.entries.forEachIndexed { index, mode ->
@@ -101,6 +109,31 @@ fun SettingsScreen(library: Library, modifier: Modifier = Modifier) {
     }
 
     if (showLogin) LoginDialog(library, onDismiss = { showLogin = false })
+    if (showFilter) FilterDialog(settings.globalFilter, onSave = library::setGlobalFilter, onDismiss = { showFilter = false })
+}
+
+@Composable
+private fun FilterDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    val s = LocalStrings.current
+    var text by rememberSaveable { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(s.globalFilter) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(s.globalFilterHint, style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(s.globalFilter) },
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(text); onDismiss() }) { Text(s.save) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
+    )
 }
 
 @Composable

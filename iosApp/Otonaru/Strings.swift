@@ -20,6 +20,7 @@ struct Strings {
     let player, forwardSeek, rewindSeek: String
     let seconds: (Int32) -> String
     let streamingQuality, qualityFirst, smoothFirst: String
+    let searchSettings, globalFilter, globalFilterHint: String
 
     static let ja = Strings(
         home: "ホーム", downloads: "ダウンロード", settings: "設定", search: "検索",
@@ -41,7 +42,9 @@ struct Strings {
         themeSystem: "システム", themeLight: "ライト", themeDark: "ダーク",
         player: "プレイヤー", forwardSeek: "早送りの秒数", rewindSeek: "巻き戻しの秒数",
         seconds: { "\($0) 秒" },
-        streamingQuality: "ストリーミング品質", qualityFirst: "音質優先", smoothFirst: "なめらかさ優先"
+        streamingQuality: "ストリーミング品質", qualityFirst: "音質優先", smoothFirst: "なめらかさ優先",
+        searchSettings: "検索", globalFilter: "語彙フィルター",
+        globalFilterHint: "一覧と検索に常にかける条件。検索キーワードと同じ書き方です（例: $-tag:タグ名$ で除外、$age:general$ で全年齢のみ）"
     )
 
     static let en = Strings(
@@ -64,7 +67,9 @@ struct Strings {
         themeSystem: "System", themeLight: "Light", themeDark: "Dark",
         player: "Player", forwardSeek: "Forward seek time", rewindSeek: "Rewind seek time",
         seconds: { "\($0) seconds" },
-        streamingQuality: "Streaming quality", qualityFirst: "Quality first", smoothFirst: "Smooth first"
+        streamingQuality: "Streaming quality", qualityFirst: "Quality first", smoothFirst: "Smooth first",
+        searchSettings: "Search", globalFilter: "Global filter",
+        globalFilterHint: "Always applied to lists and searches. Same syntax as search keywords (e.g. $-tag:name$ to exclude, $age:general$ for all ages only)"
     )
 
     static let zh = Strings(
@@ -87,7 +92,9 @@ struct Strings {
         themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色",
         player: "播放器", forwardSeek: "快进时间", rewindSeek: "后退时间",
         seconds: { "\($0) 秒" },
-        streamingQuality: "串流音质", qualityFirst: "音质优先", smoothFirst: "流畅优先"
+        streamingQuality: "串流音质", qualityFirst: "音质优先", smoothFirst: "流畅优先",
+        searchSettings: "搜索", globalFilter: "全局筛选",
+        globalFilterHint: "始终应用于列表和搜索，语法与搜索关键字相同（例：$-tag:标签名$ 排除，$age:general$ 仅全年龄）"
     )
 
     static func of(_ language: Language) -> Strings {

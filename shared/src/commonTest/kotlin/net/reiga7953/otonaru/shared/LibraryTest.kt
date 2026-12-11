@@ -17,6 +17,14 @@ class LibraryTest {
     }
 
     @Test
+    fun globalFilterIsPrependedToTheSearchKeyword() {
+        assertEquals(null, searchKeyword("", null))
+        assertEquals("\$-tag:a\$", searchKeyword("\$-tag:a\$", null))
+        assertEquals("\$-tag:a\$ 耳かき", searchKeyword("\$-tag:a\$", "耳かき"))
+        assertEquals("耳かき", searchKeyword(" ", "耳かき"))
+    }
+
+    @Test
     fun playbackUriFollowsStreamingQuality() {
         val library = Library(Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString())
         val work = Work(id = 1, title = "w")

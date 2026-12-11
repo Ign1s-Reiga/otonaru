@@ -7,7 +7,8 @@ struct BrowseView: View {
 
     var body: some View {
         WorkGrid(keyword: nil, order: order)
-            .id(order)
+            // 並び順か語彙フィルターが変わったら一覧を作り直す
+            .id("\(order.name)|\(app.settings.globalFilter)")
             .navigationTitle("otonaru")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -37,7 +38,7 @@ struct SearchView: View {
                     description: Text(app.strings.searchHint)
                 )
             } else {
-                WorkGrid(keyword: submitted, order: .newest).id(submitted)
+                WorkGrid(keyword: submitted, order: .newest).id("\(submitted)|\(app.settings.globalFilter)")
             }
         }
         .navigationTitle(app.strings.search)
