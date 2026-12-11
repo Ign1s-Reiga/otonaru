@@ -43,8 +43,14 @@ internal fun HttpClientConfig<*>.apiDefaults() {
     install(HttpTimeout) { connectTimeoutMillis = 15_000 }
     // ブラウザで動くサイトと同じく、サーバーの Cache-Control（トラック一覧 4 時間など）に従って同じ要求を繰り返さない。
     // 一覧・検索は Cache-Control が無いので毎回取りに行く
-    install(HttpCache)
+    install(HttpCache) {
+        publicStorage(BoundedCacheStorage(CACHED_URLS))
+        privateStorage(BoundedCacheStorage(CACHED_URLS))
+    }
 }
+
+/** 応答 1 件は数 KB〜数十 KB なので、数 MB に収まる。 */
+private const val CACHED_URLS = 100
 
 /** Kikoeru 互換 API。baseUrl をミラー（api.asmr-200.com 等）に差し替え可能。 */
 class AsmrApi(
