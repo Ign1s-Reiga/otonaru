@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 class BrowseModel(
     private val scope: CoroutineScope,
     initialFilter: String = "",
+    autoLoad: Boolean = true,
     private val fetch: suspend (page: Int, order: Order, keyword: String?) -> WorksPage,
 ) {
     var keyword by mutableStateOf("")
@@ -80,6 +81,10 @@ class BrowseModel(
     private var page = 0
     private var job: kotlinx.coroutines.Job? = null
 
+    /** 検索タブは何か検索するまで読み込まない（無駄な一覧の要求をしない）。 */
+    var started by mutableStateOf(autoLoad)
+        private set
+
     init {
         loadMore()
     }
@@ -92,6 +97,7 @@ class BrowseModel(
     }
 
     fun search(order: Order = this.order) {
+        started = true
         this.order = order
         job?.cancel()
         works.clear(); seen.clear()
@@ -101,7 +107,7 @@ class BrowseModel(
     }
 
     fun loadMore() {
-        if (loading || !hasNext) return
+        if (!started || loading || !hasNext) return
         loading = true
         error = null
         job = scope.launch {
@@ -122,9 +128,19 @@ class BrowseModel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** ホーム：並び順と一覧だけ。検索は検索タブ（[SearchScreen]）で行う。 */
 @Composable
 fun BrowseScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize()) {
+        OrderChips(model)
+        WorksGrid(model, onOpen)
+    }
+}
+
+/** 検索タブ：検索欄 + 並び順 + 結果。何か検索するまでは案内だけ出す。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SearchScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     Column(modifier.fillMaxSize()) {
         Surface(
@@ -135,29 +151,52 @@ fun BrowseScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier 
             SearchBarDefaults.InputField(
                 query = model.keyword,
                 onQueryChange = { model.keyword = it },
-                onSearch = { model.search() },
+                onSearch = { if (it.isNotBlank()) model.search() },
                 expanded = false,
                 onExpandedChange = {},
                 placeholder = { Text(s.searchPlaceholder) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (model.keyword.isNotEmpty()) {
-                        IconButton(onClick = { model.keyword = ""; model.search() }) {
+                        IconButton(onClick = { model.keyword = "" }) {
                             Icon(Icons.Filled.Close, contentDescription = s.clearSearch)
                         }
                     }
                 },
             )
         }
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Order.entries.forEach { order ->
-                FilterChip(selected = model.order == order, onClick = { model.search(order) }, label = { Text(s.label(order)) })
+        if (model.started) {
+            OrderChips(model)
+            WorksGrid(model, onOpen)
+        } else {
+            Column(
+                Modifier.fillMaxSize().padding(32.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(s.searchWorks, style = MaterialTheme.typography.titleMedium)
+                Text(s.searchHint, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        WorksGrid(model, onOpen)
+    }
+}
+
+/** タグ・CV・サークルから開いた検索結果。条件は固定で、並び順だけ変えられる。 */
+@Composable
+fun SearchResultsScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) =
+    BrowseScreen(model, onOpen, modifier)
+
+@Composable
+private fun OrderChips(model: BrowseModel) {
+    val s = LocalStrings.current
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Order.entries.forEach { order ->
+            FilterChip(selected = model.order == order, onClick = { model.search(order) }, label = { Text(s.label(order)) })
+        }
     }
 }
 

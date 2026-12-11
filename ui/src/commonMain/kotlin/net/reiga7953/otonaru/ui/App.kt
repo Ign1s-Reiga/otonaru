@@ -8,6 +8,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -23,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,97 +52,101 @@ fun ThemeMode.isDark(): Boolean = when (this) {
     ThemeMode.DARK -> true
 }
 
+/** タブの上に積む画面。戻ると 1 つ前に戻る（タグから検索 → 戻ると作品詳細、など）。 */
+private sealed interface Route {
+    class WorkRoute(val work: Work) : Route
+    class PlaylistRoute(val playlist: Playlist, val model: BrowseModel) : Route
+    class SearchRoute(val title: String, val model: BrowseModel) : Route
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppContent(library: Library, player: AudioPlayer) {
     val scope = rememberCoroutineScope()
-    val browse = remember { BrowseModel(scope, library.settings.value.globalFilter) { page, order, keyword -> library.works(page, order, keyword) } }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var opened by remember { mutableStateOf<Work?>(null) }
-    var openedPlaylist by remember { mutableStateOf<Playlist?>(null) }
-    val playlistModel = remember(openedPlaylist?.id) {
-        openedPlaylist?.let { playlist -> BrowseModel(scope) { page, _, _ -> library.playlistWorks(playlist, page) } }
+    val settings by library.settings.collectAsState()
+    val browse = remember { BrowseModel(scope, settings.globalFilter) { page, order, keyword -> library.works(page, order, keyword) } }
+    val search = remember {
+        BrowseModel(scope, settings.globalFilter, autoLoad = false) { page, order, keyword -> library.works(page, order, keyword) }
     }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val stack = remember { mutableStateListOf<Route>() }
     var showPlayer by rememberSaveable { mutableStateOf(false) }
     val state by player.state.collectAsState()
-    val settings by library.settings.collectAsState()
     val s = LocalStrings.current
 
-    LaunchedEffect(settings.globalFilter) { browse.onFilterChanged(settings.globalFilter) }
-    // 戻るは「作品詳細 → プレイリストの中身 → タブ」の順に閉じる
-    PlatformBackHandler(enabled = opened != null || openedPlaylist != null) {
-        if (opened != null) opened = null else openedPlaylist = null
+    LaunchedEffect(settings.globalFilter) {
+        browse.onFilterChanged(settings.globalFilter)
+        search.onFilterChanged(settings.globalFilter)
     }
+    PlatformBackHandler(enabled = stack.isNotEmpty()) { stack.removeLast() }
+
     fun selectTab(index: Int) {
         tab = index
-        opened = null
-        openedPlaylist = null
+        stack.clear()
     }
+    fun openWork(work: Work) = stack.add(Route.WorkRoute(work))
+    fun openPlaylist(playlist: Playlist) = stack.add(
+        Route.PlaylistRoute(playlist, BrowseModel(scope) { page, _, _ -> library.playlistWorks(playlist, page) })
+    )
+    fun openSearch(title: String, keyword: String) = stack.add(
+        Route.SearchRoute(title, BrowseModel(scope, settings.globalFilter) { page, order, _ -> library.works(page, order, keyword) })
+    )
 
     Scaffold(
         topBar = {
-            val work = opened
-            val playlist = openedPlaylist
-            if (work != null || playlist != null) {
+            val top = stack.lastOrNull()
+            if (top != null) {
+                val title = when (top) {
+                    is Route.WorkRoute -> top.work.sourceId
+                    is Route.PlaylistRoute -> s.name(top.playlist)
+                    is Route.SearchRoute -> top.title
+                }
                 TopAppBar(
-                    title = {
-                        Text(work?.sourceId ?: s.name(playlist!!), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
+                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = {
-                        IconButton(onClick = { if (work != null) opened = null else openedPlaylist = null }) {
+                        IconButton(onClick = { stack.removeLast() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.back)
                         }
                     },
                 )
             } else {
-                TopAppBar(title = { Text(listOf("otonaru", s.playlists, s.downloads, s.settings)[tab]) })
+                TopAppBar(title = { Text(listOf("otonaru", s.search, s.playlists, s.downloads, s.settings)[tab]) })
             }
         },
         bottomBar = {
             Column {
                 if (state.item != null) MiniPlayer(state, player, onOpen = { showPlayer = true })
                 NavigationBar {
-                    NavigationBarItem(
-                        selected = tab == 0,
-                        onClick = { selectTab(0) },
-                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                        label = { Text(s.home) },
-                    )
-                    NavigationBarItem(
-                        selected = tab == 1,
-                        onClick = { selectTab(1) },
-                        icon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
-                        label = { Text(s.playlists) },
-                    )
-                    NavigationBarItem(
-                        selected = tab == 2,
-                        onClick = { selectTab(2) },
-                        icon = { Icon(Icons.Filled.Download, contentDescription = null) },
-                        label = { Text(s.downloads) },
-                    )
-                    NavigationBarItem(
-                        selected = tab == 3,
-                        onClick = { selectTab(3) },
-                        icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                        label = { Text(s.settings) },
-                    )
+                    listOf(
+                        Icons.Filled.Home to s.home,
+                        Icons.Filled.Search to s.search,
+                        Icons.AutoMirrored.Filled.QueueMusic to s.playlists,
+                        Icons.Filled.Download to s.downloads,
+                        Icons.Filled.Settings to s.settings,
+                    ).forEachIndexed { index, (icon, label) ->
+                        NavigationBarItem(
+                            selected = tab == index,
+                            onClick = { selectTab(index) },
+                            icon = { Icon(icon, contentDescription = null) },
+                            label = { Text(label) },
+                        )
+                    }
                 }
             }
         },
     ) { padding ->
         val modifier = Modifier.padding(padding)
-        val work = opened
-        val playlist = playlistModel
-        when {
-            work != null -> WorkScreen(
-                work, library, player, state, modifier,
-                onTag = { tag -> browse.keyword = tag; browse.search(); selectTab(0) },
-            )
-            playlist != null -> PlaylistScreen(playlist, onOpen = { opened = it }, modifier)
-            tab == 0 -> BrowseScreen(browse, onOpen = { opened = it }, modifier)
-            tab == 1 -> PlaylistsScreen(library, onOpen = { openedPlaylist = it }, modifier)
-            tab == 2 -> DownloadsScreen(library, onOpen = { opened = it }, modifier)
-            else -> SettingsScreen(library, modifier)
+        when (val top = stack.lastOrNull()) {
+            is Route.WorkRoute -> WorkScreen(top.work, library, player, state, modifier, onSearch = ::openSearch)
+            is Route.PlaylistRoute -> PlaylistScreen(top.model, onOpen = ::openWork, modifier)
+            is Route.SearchRoute -> SearchResultsScreen(top.model, onOpen = ::openWork, modifier)
+            null -> when (tab) {
+                0 -> BrowseScreen(browse, onOpen = ::openWork, modifier)
+                1 -> SearchScreen(search, onOpen = ::openWork, modifier)
+                2 -> PlaylistsScreen(library, onOpen = ::openPlaylist, modifier)
+                3 -> DownloadsScreen(library, onOpen = ::openWork, modifier)
+                else -> SettingsScreen(library, modifier)
+            }
         }
     }
 
