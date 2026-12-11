@@ -7,7 +7,7 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.exhausted
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -107,7 +107,7 @@ class SegmentedDownloader(
             val body = resp.bodyAsChannel()
             SystemFileSystem.sink(seg.part, append = ranged).buffered().use { out ->
                 while (!body.exhausted()) {
-                    val chunk = body.readRemaining(CHUNK_SIZE)
+                    val chunk = body.readBuffer(CHUNK_SIZE)
                     report(chunk.transferTo(out))
                 }
             }

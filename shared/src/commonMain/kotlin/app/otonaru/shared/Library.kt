@@ -70,7 +70,11 @@ class Library(rootPath: String, baseUrl: String) {
         SystemFileSystem.createDirectories(workDir(work))
         writeText(Path(workDir(work), WORK_FILE), AsmrJson.encodeToString(Work.serializer(), work))
         scope.launch {
-            runCatching { writeText(Path(workDir(work), TRACKS_FILE), api.tracksJson(work.id)) }
+            // 失敗しても詳細画面がオンラインで開ければ足りるので握りつぶす
+            try {
+                writeText(Path(workDir(work), TRACKS_FILE), api.tracksJson(work.id))
+            } catch (_: Exception) {
+            }
         }
 
         tracks.filter { localPath(work, it) == null && (_progress.value[it.id] ?: -1f) < 0f }.forEach { track ->

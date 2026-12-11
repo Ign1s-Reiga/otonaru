@@ -17,7 +17,11 @@ enum class Order(val key: String) {
     RATING("rate_average_2dp"),
 }
 
-internal val AsmrJson = Json { ignoreUnknownKeys = true }
+// 実データには null が混ざる（例: tags[].i18n.*.name）ので、既定値がある項目は null を既定値に寄せる
+internal val AsmrJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+}
 
 fun defaultHttpClient(): HttpClient = HttpClient {
     expectSuccess = true

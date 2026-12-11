@@ -39,7 +39,7 @@ data class Tag(val id: Int, val name: String, val i18n: Map<String, TagName> = e
 }
 
 @Serializable
-data class TagName(val name: String)
+data class TagName(val name: String? = null)
 
 /** /api/tracks のツリー。folder は children を持ち、それ以外はファイル。 */
 @Serializable
