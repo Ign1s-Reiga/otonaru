@@ -20,6 +20,49 @@ desktopApp/  デスクトップアプリ (vlcj)
 iosApp/      SwiftUI アプリ (XcodeGen)
 ```
 
+## ビルド
+
+JDK 17 以上が必要です。
+
+### Desktop
+
+```sh
+./gradlew :desktopApp:run
+```
+
+再生には [VLC 3.x](https://www.videolan.org/)（64bit）のインストールが必要です。ダウンロード先は `~/Music/otonaru`。
+
+### Android
+
+Android SDK（compileSdk 36）を入れ、`local.properties` に `sdk.dir` を書くか `ANDROID_HOME` を設定してから:
+
+```sh
+./gradlew :androidApp:installDebug
+```
+
+### iOS（Mac + Xcode 26 が必要）
+
+```sh
+brew install xcodegen
+./iosApp/generate.sh
+open iosApp/Otonaru.xcodeproj
+```
+
+Kotlin の `Shared.framework` は Xcode のビルド前スクリプトで自動生成されます。
+
+### テスト
+
+```sh
+./gradlew :shared:jvmTest
+```
+
+## ダウンロード
+
+aria2 と同じ方式（HTTP Range による分割並列取得・`.partN` からのレジューム・リトライ）を
+`shared/` の `SegmentedDownloader` に純 Kotlin で実装しています。外部バイナリに頼らないため
+iOS でも同じコードが動きます。保存先は作品ごとに `<root>/<作品ID>/` で、作品情報とトラック一覧も
+保存するのでオフラインでも詳細画面と再生が使えます。
+
 ## 開発ルール
 
 - コミット / PR タイトル: [Conventional Commits](https://www.conventionalcommits.org/)
