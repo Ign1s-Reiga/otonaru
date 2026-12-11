@@ -2,6 +2,7 @@ package net.reiga7953.otonaru.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,8 +14,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -40,51 +45,59 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import net.reiga7953.otonaru.shared.Language
 import net.reiga7953.otonaru.shared.Library
+import net.reiga7953.otonaru.shared.Server
+import net.reiga7953.otonaru.shared.StreamQuality
 import net.reiga7953.otonaru.shared.ThemeMode
 
-val ThemeMode.label: String
-    get() = when (this) {
-        ThemeMode.SYSTEM -> "システム"
-        ThemeMode.LIGHT -> "ライト"
-        ThemeMode.DARK -> "ダーク"
-    }
+private val SeekOptions = listOf(5, 10, 15, 30)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(library: Library, modifier: Modifier = Modifier) {
     val settings by library.settings.collectAsState()
+    val s = LocalStrings.current
     var showLogin by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-        SectionTitle("アカウント")
+        SectionTitle(s.account)
         val user = settings.userName
         if (user != null) {
             ListItem(
                 headlineContent = { Text(user) },
-                supportingContent = { Text("ログイン中") },
+                supportingContent = { Text(s.loggedIn) },
                 leadingContent = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
-                trailingContent = { TextButton(onClick = library::logout) { Text("ログアウト") } },
+                trailingContent = { TextButton(onClick = library::logout) { Text(s.logout) } },
             )
         } else {
             ListItem(
-                headlineContent = { Text("ログイン") },
-                supportingContent = { Text("asmr.one のアカウントでログイン") },
+                headlineContent = { Text(s.login) },
+                supportingContent = { Text(s.loginHint) },
                 leadingContent = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
                 modifier = Modifier.clickable { showLogin = true },
             )
         }
 
-        SectionTitle("テーマ")
+        SectionTitle(s.general)
+        ChoiceRow(s.languageLabel, Language.entries, settings.language, { it.label }, library::setLanguage)
+        ChoiceRow(s.server, Server.entries, settings.server, { it.label }, library::setServer)
+
+        SectionTitle(s.theme)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             ThemeMode.entries.forEachIndexed { index, mode ->
                 SegmentedButton(
                     selected = settings.theme == mode,
                     onClick = { library.setTheme(mode) },
                     shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                ) { Text(mode.label) }
+                ) { Text(s.label(mode)) }
             }
         }
+
+        SectionTitle(s.player)
+        ChoiceRow(s.forwardSeek, SeekOptions, settings.forwardSeconds, s.seconds, library::setForwardSeconds)
+        ChoiceRow(s.rewindSeek, SeekOptions, settings.rewindSeconds, s.seconds, library::setRewindSeconds)
+        ChoiceRow(s.streamingQuality, StreamQuality.entries, settings.quality, s::label, library::setQuality)
     }
 
     if (showLogin) LoginDialog(library, onDismiss = { showLogin = false })
@@ -98,8 +111,36 @@ private fun SectionTitle(text: String) = Text(
     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
 )
 
+/** 行を押すと選択肢のメニューが開く設定行。 */
+@Composable
+private fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(title) },
+        trailingContent = {
+            Box {
+                TextButton(onClick = { open = true }) {
+                    Text(label(selected))
+                    Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+                }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    options.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(label(option)) },
+                            onClick = { onSelect(option); open = false },
+                            trailingIcon = { if (option == selected) Icon(Icons.Filled.Check, contentDescription = null) },
+                        )
+                    }
+                }
+            }
+        },
+        modifier = Modifier.clickable { open = true },
+    )
+}
+
 @Composable
 private fun LoginDialog(library: Library, onDismiss: () -> Unit) {
+    val s = LocalStrings.current
     var name by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -118,7 +159,7 @@ private fun LoginDialog(library: Library, onDismiss: () -> Unit) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: e.toString()
+                error = s.loginError(e)
             } finally {
                 loading = false
             }
@@ -128,13 +169,13 @@ private fun LoginDialog(library: Library, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = { if (!loading) onDismiss() },
         icon = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
-        title = { Text("ログイン") },
+        title = { Text(s.login) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("ユーザー名") },
+                    label = { Text(s.userName) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
@@ -142,7 +183,7 @@ private fun LoginDialog(library: Library, onDismiss: () -> Unit) {
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("パスワード") },
+                    label = { Text(s.password) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -154,9 +195,9 @@ private fun LoginDialog(library: Library, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = { submit() }, enabled = canSubmit) {
-                if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("ログイン")
+                if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(s.login)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !loading) { Text("キャンセル") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !loading) { Text(s.cancel) } },
     )
 }

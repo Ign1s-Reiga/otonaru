@@ -35,7 +35,7 @@ data class Va(val id: String, val name: String)
 
 @Serializable
 data class Tag(val id: Int, val name: String, val i18n: Map<String, TagName> = emptyMap()) {
-    val displayName: String get() = i18n["ja-jp"]?.name ?: name
+    fun label(language: Language): String = i18n[language.tagKey]?.name ?: name
 }
 
 @Serializable
@@ -49,6 +49,7 @@ internal data class TrackNode(
     val hash: String? = null,
     val mediaStreamUrl: String? = null,
     val mediaDownloadUrl: String? = null,
+    val streamLowQualityUrl: String? = null,
     val duration: Double? = null,
     val size: Long? = null,
     val children: List<TrackNode> = emptyList(),
@@ -66,6 +67,8 @@ data class Track(
     val downloadUrl: String,
     val duration: Double,
     val size: Long,
+    /** 軽量版（m4a）の配信 URL。無い作品もある。 */
+    val lowQualityUrl: String? = null,
 ) {
     val relativePath: String get() = if (folder.isEmpty()) title else "$folder/$title"
 }
@@ -84,6 +87,7 @@ internal fun List<TrackNode>.audioTracks(folder: String = ""): List<Track> = fla
                     downloadUrl = node.mediaDownloadUrl ?: stream,
                     duration = node.duration ?: 0.0,
                     size = node.size ?: 0,
+                    lowQualityUrl = node.streamLowQualityUrl,
                 )
             )
         }

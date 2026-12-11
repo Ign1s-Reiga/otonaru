@@ -24,13 +24,13 @@ struct DownloadsView: View {
         .overlay {
             if works.isEmpty {
                 ContentUnavailableView(
-                    "ダウンロードした作品はありません",
+                    app.strings.noDownloads,
                     systemImage: "arrow.down.circle",
-                    description: Text("作品ページのダウンロードボタンから保存できます")
+                    description: Text(app.strings.noDownloadsHint)
                 )
             }
         }
-        .navigationTitle("ダウンロード")
+        .navigationTitle(app.strings.downloads)
         .navigationDestination(for: Work.self) { WorkView(work: $0) }
         // キューの増減（開始・完了）のときだけディスクを読み直す
         .task(id: app.progress.keys.sorted()) { works = app.library.downloadedWorks() }

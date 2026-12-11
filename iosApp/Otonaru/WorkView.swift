@@ -14,7 +14,7 @@ struct WorkView: View {
             Section { header }
                 .listRowBackground(Color.clear)
 
-            Section("トラック") {
+            Section(app.strings.tracks) {
                 if let tracks {
                     ForEach(tracks) { track in
                         TrackRow(work: work, track: track, isCurrent: player.current?.id == track.id) {
@@ -23,11 +23,11 @@ struct WorkView: View {
                     }
                 } else if let error {
                     ContentUnavailableView {
-                        Label("読み込めませんでした", systemImage: "wifi.exclamationmark")
+                        Label(app.strings.loadFailed, systemImage: "wifi.exclamationmark")
                     } description: {
                         Text(error)
                     } actions: {
-                        Button("再試行") { Task { await load() } }
+                        Button(app.strings.retry) { Task { await load() } }
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
@@ -38,10 +38,10 @@ struct WorkView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("すべて再生", systemImage: "play.fill") {
+                Button(app.strings.playAll, systemImage: "play.fill") {
                     if let tracks, let first = tracks.first { play(first, in: tracks) }
                 }
-                Button("すべてダウンロード", systemImage: "arrow.down.circle") {
+                Button(app.strings.downloadAll, systemImage: "arrow.down.circle") {
                     if let tracks { app.library.download(work: work, tracks: tracks) }
                 }
             }
@@ -66,7 +66,7 @@ struct WorkView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(work.tags, id: \.id) { tag in
-                        Text(tag.displayName)
+                        Text(tag.label(language: app.settings.language))
                             .font(.caption)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
@@ -90,7 +90,8 @@ struct WorkView: View {
 
     private func play(_ track: Track, in tracks: [Track]) {
         let items = tracks.compactMap { t -> PlayerModel.Item? in
-            let url = app.library.localPath(work: work, track: t).map { URL(fileURLWithPath: $0) } ?? URL(string: t.streamUrl)
+            let uri = app.library.playbackUri(work: work, track: t)
+            let url = uri.hasPrefix("/") ? URL(fileURLWithPath: uri) : URL(string: uri)
             return url.map {
                 PlayerModel.Item(id: t.id, title: t.title, artist: work.name, artworkURL: URL(string: work.mainCoverUrl), url: $0)
             }
@@ -127,7 +128,7 @@ private struct TrackRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint(isCurrent ? "再生中" : "再生")
+            .accessibilityHint(isCurrent ? app.strings.nowPlaying : app.strings.play)
 
             downloadState
         }
@@ -145,14 +146,14 @@ private struct TrackRow: View {
         if let value, value >= 0 {
             ProgressRing(value: Double(value))
                 .frame(width: 22, height: 22)
-                .accessibilityLabel("ダウンロード中 \(Int(value * 100))%")
+                .accessibilityLabel(app.strings.downloading(Int(value * 100)))
         } else if app.library.localPath(work: work, track: track) != nil {
             Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(Palette.primary)
-                .accessibilityLabel("ダウンロード済み")
+                .accessibilityLabel(app.strings.downloaded)
         } else {
             Button(
-                value == nil ? "ダウンロード" : "再試行",
+                value == nil ? app.strings.download : app.strings.retry,
                 systemImage: value == nil ? "arrow.down.circle" : "exclamationmark.arrow.circlepath"
             ) {
                 app.library.download(work: work, tracks: [track])

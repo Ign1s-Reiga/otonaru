@@ -1,17 +1,18 @@
 import SwiftUI
 
 struct RootView: View {
+    @Environment(AppModel.self) private var app
     @State private var showsPlayer = false
 
     var body: some View {
         TabView {
-            Tab("ホーム", systemImage: "house") {
+            Tab(app.strings.home, systemImage: "house") {
                 NavigationStack { BrowseView() }
             }
-            Tab("ダウンロード", systemImage: "arrow.down.circle") {
+            Tab(app.strings.downloads, systemImage: "arrow.down.circle") {
                 NavigationStack { DownloadsView() }
             }
-            Tab("設定", systemImage: "gearshape") {
+            Tab(app.strings.settings, systemImage: "gearshape") {
                 NavigationStack { SettingsView() }
             }
             Tab(role: .search) {

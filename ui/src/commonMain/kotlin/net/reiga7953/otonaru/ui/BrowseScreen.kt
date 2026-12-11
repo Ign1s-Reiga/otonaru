@@ -54,13 +54,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-val Order.label: String
-    get() = when (this) {
-        Order.NEWEST -> "新着"
-        Order.POPULAR -> "人気"
-        Order.RATING -> "高評価"
-    }
-
 /** 詳細画面から戻ってもリストとスクロール位置が残るよう、画面の外で状態を持つ。 */
 class BrowseModel(private val library: Library, private val scope: CoroutineScope) {
     var keyword by mutableStateOf("")
@@ -117,6 +110,7 @@ class BrowseModel(private val library: Library, private val scope: CoroutineScop
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowseScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
     Column(modifier.fillMaxSize()) {
         Surface(
             shape = SearchBarDefaults.inputFieldShape,
@@ -129,12 +123,12 @@ fun BrowseScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier 
                 onSearch = { model.search() },
                 expanded = false,
                 onExpandedChange = {},
-                placeholder = { Text("タイトル・サークル・声優・タグ") },
+                placeholder = { Text(s.searchPlaceholder) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (model.keyword.isNotEmpty()) {
                         IconButton(onClick = { model.keyword = ""; model.search() }) {
-                            Icon(Icons.Filled.Close, contentDescription = "検索をクリア")
+                            Icon(Icons.Filled.Close, contentDescription = s.clearSearch)
                         }
                     }
                 },
@@ -145,7 +139,7 @@ fun BrowseScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier 
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Order.entries.forEach { order ->
-                FilterChip(selected = model.order == order, onClick = { model.search(order) }, label = { Text(order.label) })
+                FilterChip(selected = model.order == order, onClick = { model.search(order) }, label = { Text(s.label(order)) })
             }
         }
         LazyVerticalGrid(
@@ -163,17 +157,18 @@ fun BrowseScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier 
 
 @Composable
 private fun Footer(model: BrowseModel) {
+    val s = LocalStrings.current
     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
         val error = model.error
         when {
             error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = model::loadMore) { Text("再試行") }
+                TextButton(onClick = model::loadMore) { Text(s.retry) }
             }
             model.loading -> CircularProgressIndicator()
             // フッターが画面に入ったら次のページを読む
             model.hasNext -> LaunchedEffect(model.works.size) { model.loadMore() }
-            model.works.isEmpty() -> Text("作品が見つかりません", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            model.works.isEmpty() -> Text(s.noWorks, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -198,7 +193,7 @@ fun WorkCard(work: Work, onClick: () -> Unit) {
             )
             if (work.rating > 0) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Star, contentDescription = "評価", tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Filled.Star, contentDescription = LocalStrings.current.rating, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
                     Text(" ${work.rating}", style = MaterialTheme.typography.labelSmall)
                 }
             }

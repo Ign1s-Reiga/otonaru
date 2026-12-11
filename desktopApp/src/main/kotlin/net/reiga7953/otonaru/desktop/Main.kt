@@ -15,6 +15,7 @@ import androidx.compose.ui.window.rememberWindowState
 import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.ui.OtonaruApp
 import net.reiga7953.otonaru.ui.OtonaruTheme
+import net.reiga7953.otonaru.ui.stringsFor
 import org.jetbrains.skia.Image
 import java.io.File
 
@@ -38,7 +39,7 @@ fun main() {
                 onFailure = {
                     OtonaruTheme {
                         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                            Text("再生には VLC 3.x (64bit) が必要です。https://www.videolan.org からインストールしてください。\n\n${it.message}")
+                            Text("${stringsFor(library.settings.value.language).vlcMissing}\n\n${it.message}")
                         }
                     }
                 },
