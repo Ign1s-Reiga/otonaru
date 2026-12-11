@@ -31,6 +31,8 @@ final class AppModel {
     }
 
     init() {
+        // AsyncImage が使う URLCache は既定だと 10MB しかなく、7 日キャッシュしてよいカバー画像をすぐ取り直してしまう
+        URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
         let downloads = URL.documentsDirectory.appending(path: "Downloads", directoryHint: .isDirectory).path(percentEncoded: false)
         // 設定（ログイン情報を含む）はアプリ専用の Application Support に置く。
         // 1.2.0 まではダウンロード先にあったので移す（移せなければ元の場所を使い続ける）
