@@ -53,6 +53,10 @@ class WorkJsonTest {
         assertEquals("general", work.ageCategory)
         assertEquals(LanguageEdition(2, "English", "t (EN)", "RJ2"), work.otherEditions.single())
         assertEquals(0, AsmrJson.decodeFromString<Work>("""{"id":1,"title":"t","rate_count_detail":null}""").rateCountDetail.size)
+        assertEquals(work.sourceUrl, work.dlsiteUrl)
+        listOf("http://www.dlsite.com/x", "javascript:alert(1)", "https://dlsite.com.evil.example/x", "https://evil.example/dlsite.com/").forEach {
+            assertEquals(null, work.copy(sourceUrl = it).dlsiteUrl, it)
+        }
     }
 }
 

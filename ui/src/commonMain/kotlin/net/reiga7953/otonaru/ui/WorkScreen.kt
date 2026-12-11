@@ -332,7 +332,7 @@ private fun WorkDetailsDialog(work: Work, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            if (work.sourceUrl.isNotBlank()) TextButton(onClick = { uriHandler.openUri(work.sourceUrl) }) { Text(s.openDlsite) }
+            work.dlsiteUrl?.let { url -> TextButton(onClick = { uriHandler.openUri(url) }) { Text(s.openDlsite) } }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(s.close) } },
     )

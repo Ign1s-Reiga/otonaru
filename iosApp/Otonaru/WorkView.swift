@@ -227,7 +227,7 @@ private struct WorkDetailsSheet: View {
                         }
                     }
                 }
-                if let url = URL(string: work.sourceUrl), !work.sourceUrl.isEmpty {
+                if let url = work.dlsiteUrl.flatMap(URL.init(string:)) {
                     Section {
                         Link(destination: url) { Label(s.openDlsite, systemImage: "safari") }
                     }

@@ -42,7 +42,12 @@ data class Work(
     @SerialName("other_language_editions_in_db") val otherEditions: List<LanguageEdition> = emptyList(),
 ) {
     val vaNames: String get() = vas.joinToString(" / ") { it.name }
+
+    /** 開いてよい DLsite の作品ページ。サーバーの返す URL をそのまま開かず、https の dlsite.com だけに絞る。 */
+    val dlsiteUrl: String? get() = sourceUrl.takeIf { DLSITE_URL.matches(it) }
 }
+
+private val DLSITE_URL = Regex("""https://([a-z0-9-]+\.)*dlsite\.com/\S*""")
 
 /** 星 [point] を付けた人数と割合（%）。 */
 @Serializable
