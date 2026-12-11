@@ -1,0 +1,16 @@
+<!-- アプリアイコンの原本。Android の res/drawable/ic_launcher_*.xml は同じパスを使っている -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C77A57"/>
+      <stop offset="1" stop-color="#8F4C38"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g fill="#FFF1EC" stroke="#FFF1EC" stroke-linecap="round">
+    <path d="M415 455C440 590 512 585 512 675M609 455C584 590 512 585 512 675M512 675V800" fill="none" stroke-width="26"/>
+    <path d="M512 640a22 22 0 0 1 22 22v32a22 22 0 0 1-44 0v-32a22 22 0 0 1 22-22Z" stroke="none"/>
+    <path d="M390 391L415 455M634 391L609 455" fill="none" stroke-width="76"/>
+    <path d="M264 315a96 96 0 1 0 192 0a96 96 0 1 0-192 0ZM318 315a42 42 0 1 0 84 0a42 42 0 1 0-84 0ZM568 315a96 96 0 1 0 192 0a96 96 0 1 0-192 0ZM622 315a42 42 0 1 0 84 0a42 42 0 1 0-84 0Z" fill-rule="evenodd" stroke="none"/>
+  </g>
+</svg>
