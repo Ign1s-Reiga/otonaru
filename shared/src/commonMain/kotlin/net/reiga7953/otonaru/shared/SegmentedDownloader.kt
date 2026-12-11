@@ -14,6 +14,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.io.buffered
+import kotlinx.io.readString
+import kotlinx.io.writeString
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlin.concurrent.atomics.AtomicLong
@@ -23,6 +25,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * aria2 風の分割ダウンローダー（iOS でも動くよう純 Kotlin で実装）。
  * - HTTP Range で最大 [connections] 本に分割して並列取得
  * - 各分割は `<dest>.partN` に追記されるので、中断・失敗しても次回は続きから再開
+ *   （サイズや ETag が前回と違えば、別のファイルとみなして分割を捨てる）
  * - Range 非対応のサーバーでは 1 本で取得
  * - 全分割が揃ってから結合し、完成ファイルはアトミックに配置（途中のファイルが dest に現れない）
  */
@@ -42,7 +45,13 @@ class SegmentedDownloader(
         if (SystemFileSystem.exists(dest)) return
         dest.parent?.let { SystemFileSystem.createDirectories(it) }
 
-        val total = probeLength(url)
+        val probe = probe(url)
+        val total = probe.total
+        val meta = Path("$dest.meta")
+        if (readOrNull(meta) != probe.identity) {
+            repeat(connections) { SystemFileSystem.delete(Path("$dest.part$it"), mustExist = false) }
+            SystemFileSystem.sink(meta).buffered().use { it.writeString(probe.identity) }
+        }
         val segments = if (total == null) {
             listOf(Segment(Path("$dest.part0"), 0, -1))
         } else {
@@ -61,22 +70,30 @@ class SegmentedDownloader(
 
         if (segments.size == 1) {
             SystemFileSystem.atomicMove(segments[0].part, dest)
-            return
+        } else {
+            val tmp = Path("$dest.tmp")
+            SystemFileSystem.sink(tmp).buffered().use { out ->
+                segments.forEach { seg -> SystemFileSystem.source(seg.part).buffered().use { it.transferTo(out) } }
+            }
+            SystemFileSystem.atomicMove(tmp, dest)
+            segments.forEach { SystemFileSystem.delete(it.part, mustExist = false) }
         }
-        val tmp = Path("$dest.tmp")
-        SystemFileSystem.sink(tmp).buffered().use { out ->
-            segments.forEach { seg -> SystemFileSystem.source(seg.part).buffered().use { it.transferTo(out) } }
-        }
-        SystemFileSystem.atomicMove(tmp, dest)
-        segments.forEach { SystemFileSystem.delete(it.part, mustExist = false) }
+        SystemFileSystem.delete(meta, mustExist = false)
     }
 
-    /** `Range: bytes=0-0` を投げ、206 なら Content-Range から全体サイズを得る。Range 非対応なら null。 */
-    private suspend fun probeLength(url: String): Long? =
+    /** total は Range 非対応なら null。identity は同じファイルかどうかの判定用（サイズ・ETag・Last-Modified）。 */
+    private class Probe(val total: Long?, val identity: String)
+
+    /** `Range: bytes=0-0` を投げ、206 なら Content-Range から全体サイズを得る。 */
+    private suspend fun probe(url: String): Probe =
         client.prepareGet(url) { header(HttpHeaders.Range, "bytes=0-0") }.execute { resp ->
-            if (resp.status != HttpStatusCode.PartialContent) return@execute null
-            resp.headers[HttpHeaders.ContentRange]?.substringAfterLast('/')?.toLongOrNull()
+            val total = resp.headers[HttpHeaders.ContentRange]?.substringAfterLast('/')?.toLongOrNull()
+                ?.takeIf { resp.status == HttpStatusCode.PartialContent }
+            Probe(total, listOfNotNull(total, resp.headers[HttpHeaders.ETag], resp.headers[HttpHeaders.LastModified]).joinToString(" "))
         }
+
+    private fun readOrNull(path: Path): String? =
+        if (SystemFileSystem.exists(path)) SystemFileSystem.source(path).buffered().use { it.readString() } else null
 
     private suspend fun fetchWithRetry(url: String, seg: Segment, ranged: Boolean, report: (Long) -> Unit) {
         var attempt = 0
@@ -93,13 +110,14 @@ class SegmentedDownloader(
     }
 
     private suspend fun fetch(url: String, seg: Segment, ranged: Boolean, report: (Long) -> Unit) {
-        val have = sizeOf(seg.part)
-        if (ranged) {
-            if (have == seg.length) return
-            check(have < seg.length) { "${seg.part} が想定サイズを超えています" }
-        } else if (have > 0) {
-            report(-have) // Range 非対応は最初から取り直す
+        var have = sizeOf(seg.part)
+        if (ranged && have > seg.length) { // 壊れた分割は捨てて取り直す
+            SystemFileSystem.delete(seg.part)
+            report(-have)
+            have = 0
         }
+        if (ranged && have == seg.length) return
+        if (!ranged && have > 0) report(-have) // Range 非対応は最初から取り直す
         client.prepareGet(url) {
             if (ranged) header(HttpHeaders.Range, "bytes=${seg.start + have}-${seg.end}")
         }.execute { resp ->

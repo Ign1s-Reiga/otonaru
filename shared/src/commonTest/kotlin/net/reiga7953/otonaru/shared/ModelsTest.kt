@@ -44,4 +44,13 @@ class SafeNameTest {
         assertEquals("track", safeName("track. "))
         assertEquals("_", safeName(""))
     }
+
+    @Test
+    fun keepsTracksWithCollidingSanitizedNamesApart() {
+        fun track(id: String, title: String) = Track(id, title, "", "", "", 0.0, 0)
+
+        assertEquals("01.wav", fileName(track("1/1", "01.wav")))
+        assertEquals("2_a_b.wav", fileName(track("1/2", "a:b.wav")))
+        assertEquals("3_a_b.wav", fileName(track("1/3", "a?b.wav")))
+    }
 }
