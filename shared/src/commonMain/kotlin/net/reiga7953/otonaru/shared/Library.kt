@@ -205,7 +205,7 @@ class Library(rootPath: String, configDir: String) {
     }
 }
 
-/** サイトと同じく、語彙フィルターを検索キーワードの前に付ける。どちらも空なら通常の一覧（null）。 */
+/** サイトと同じく、グローバルフィルターを検索キーワードの前に付ける。どちらも空なら通常の一覧（null）。 */
 internal fun searchKeyword(filter: String, keyword: String?): String? =
     listOfNotNull(filter, keyword).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
 
