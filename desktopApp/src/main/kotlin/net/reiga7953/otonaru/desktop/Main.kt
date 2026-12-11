@@ -19,7 +19,10 @@ import org.jetbrains.skia.Image
 import java.io.File
 
 fun main() {
-    val library = Library(File(System.getProperty("user.home"), "Music/otonaru").absolutePath)
+    val home = System.getProperty("user.home")
+    // 設定（ログイントークンを含む）はクラウド同期されがちな「ミュージック」ではなく利用者の設定フォルダーに置く
+    val configDir = System.getenv("APPDATA")?.let { File(it, "otonaru") } ?: File(home, ".config/otonaru")
+    val library = Library(File(home, "Music/otonaru").absolutePath, configDir.absolutePath)
     val player = runCatching { VlcPlayer() }
     val icon = BitmapPainter(Image.makeFromEncoded(ClassLoader.getSystemResourceAsStream("icon.png")!!.readBytes()).toComposeImageBitmap())
 
