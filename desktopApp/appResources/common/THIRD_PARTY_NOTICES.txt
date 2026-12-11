@@ -1,0 +1,14 @@
+otonaru のソースコードは MIT License です（https://github.com/Ign1s-Reiga/otonaru）。
+
+デスクトップ版の配布物には、次のサードパーティ製ソフトウェアが含まれます。
+この配布物全体は、各ライセンスのうち最も厳しい GNU GPL v3 の条件に従って配布されます。
+
+- vlcj（GNU GPL v3）
+  https://github.com/caprica/vlcj
+
+- VLC media player / libvlc 3.0.24（libvlc と libvlccore は GNU LGPL v2.1 以降、一部のプラグインは GNU GPL v2 以降）
+  Windows・macOS 版の配布物の vlc フォルダーに未改変のまま同梱しています。ライセンス本文は同じフォルダーの COPYING を参照してください。
+  対応するソースコード: https://download.videolan.org/pub/videolan/vlc/3.0.24/vlc-3.0.24.tar.xz
+
+- Kotlin, Compose Multiplatform, Ktor, kotlinx, Coil, JNA など（Apache License 2.0 ほか）
+  各ライブラリの JAR に含まれるライセンスを参照してください。

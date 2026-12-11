@@ -12,3 +12,5 @@ xcuserdata/
 *.xcodeproj/
 iosApp/build/
 iosApp/Otonaru/Info.plist
+desktopApp/appResources/windows-x64/
+desktopApp/appResources/macos-arm64/
