@@ -37,6 +37,9 @@ struct SettingsView: View {
                 Picker(s.server, selection: binding(\.server, app.library.setServer(server:))) {
                     ForEach(Server.companion.all, id: \.self) { Text($0.label).tag($0) }
                 }
+                Picker(s.theme, selection: binding(\.theme, app.library.setTheme(theme:))) {
+                    ForEach(ThemeMode.all, id: \.self) { Text(s.label($0)).tag($0) }
+                }
             }
 
             Section {
@@ -49,13 +52,6 @@ struct SettingsView: View {
                 Text(s.searchSettings)
             } footer: {
                 Text(s.globalFilterHint)
-            }
-
-            Section(s.appearance) {
-                Picker(s.theme, selection: binding(\.theme, app.library.setTheme(theme:))) {
-                    ForEach(ThemeMode.all, id: \.self) { Text(s.label($0)).tag($0) }
-                }
-                .pickerStyle(.segmented)
             }
 
             Section(s.player) {
