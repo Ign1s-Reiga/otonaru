@@ -88,6 +88,8 @@ class SegmentedDownloader(
     /** `Range: bytes=0-0` を投げ、206 なら Content-Range から全体サイズを得る。 */
     private suspend fun probe(url: String): Probe =
         client.prepareGet(url) { header(HttpHeaders.Range, "bytes=0-0") }.execute { resp ->
+            // エラー応答を「別のファイル」と取り違えると、再開用の分割を捨ててしまう
+            check(resp.status.isSuccess()) { "ダウンロードに失敗しました: ${resp.status}" }
             val total = resp.headers[HttpHeaders.ContentRange]?.substringAfterLast('/')?.toLongOrNull()
                 ?.takeIf { resp.status == HttpStatusCode.PartialContent }
             Probe(total, listOfNotNull(total, resp.headers[HttpHeaders.ETag], resp.headers[HttpHeaders.LastModified]).joinToString(" "))
