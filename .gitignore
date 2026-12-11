@@ -11,3 +11,4 @@ captures/
 xcuserdata/
 *.xcodeproj/
 iosApp/build/
+iosApp/Otonaru/Info.plist

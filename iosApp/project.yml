@@ -1,0 +1,40 @@
+# XcodeGen 定義。Mac で `./generate.sh` を実行すると Otonaru.xcodeproj が生成される。
+name: Otonaru
+options:
+  bundleIdPrefix: app.otonaru
+  deploymentTarget:
+    iOS: "26.0" # Liquid Glass (glassEffect / tabViewBottomAccessory) は iOS 26 以降
+settings:
+  base:
+    SWIFT_VERSION: "5.0" # Kotlin の非 Sendable 型を扱うため Swift 6 の厳格モードは使わない
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  Otonaru:
+    type: application
+    platform: iOS
+    sources:
+      - path: Otonaru
+    info:
+      path: Otonaru/Info.plist
+      properties:
+        CFBundleDisplayName: otonaru
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.otonaru
+        MARKETING_VERSION: ${OTONARU_VERSION}
+        CURRENT_PROJECT_VERSION: ${OTONARU_BUILD}
+        TARGETED_DEVICE_FAMILY: "1,2"
+        FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: [$(inherited), -framework, Shared]
+    preBuildScripts:
+      - name: Build Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode

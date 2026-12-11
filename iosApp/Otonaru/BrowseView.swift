@@ -1,0 +1,156 @@
+import Shared
+import SwiftUI
+
+struct BrowseView: View {
+    @State private var order = Order.newest
+
+    var body: some View {
+        WorkGrid(keyword: nil, order: order)
+            .id(order)
+            .navigationTitle("otonaru")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("並び順", selection: $order) {
+                            ForEach(Order.all, id: \.self) { Text($0.label).tag($0) }
+                        }
+                    } label: {
+                        Label("並び順", systemImage: "arrow.up.arrow.down")
+                    }
+                }
+            }
+    }
+}
+
+struct SearchView: View {
+    @State private var text = ""
+    @State private var submitted = ""
+
+    var body: some View {
+        Group {
+            if submitted.isEmpty {
+                ContentUnavailableView(
+                    "作品を検索",
+                    systemImage: "magnifyingglass",
+                    description: Text("タイトル・サークル・声優・タグで探せます")
+                )
+            } else {
+                WorkGrid(keyword: submitted, order: .newest).id(submitted)
+            }
+        }
+        .navigationTitle("検索")
+        .searchable(text: $text, prompt: "タイトル・サークル・声優・タグ")
+        .onSubmit(of: .search) { submitted = text.trimmingCharacters(in: .whitespaces) }
+    }
+}
+
+/// 無限スクロールする作品グリッド。フッターが見えたら次のページを読む。
+struct WorkGrid: View {
+    let keyword: String?
+    let order: Order
+
+    @Environment(AppModel.self) private var app
+    @State private var works: [Work] = []
+    @State private var seen: Set<Int32> = []
+    @State private var page: Int32 = 0
+    @State private var hasNext = true
+    @State private var isLoading = false
+    @State private var error: String?
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16)], spacing: 20) {
+                ForEach(works) { work in
+                    NavigationLink(value: work) { WorkCard(work: work) }
+                        .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
+            footer.padding()
+        }
+        .refreshable { await reload() }
+        .navigationDestination(for: Work.self) { WorkView(work: $0) }
+    }
+
+    @ViewBuilder private var footer: some View {
+        if let error {
+            ContentUnavailableView {
+                Label("読み込めませんでした", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text(error)
+            } actions: {
+                Button("再試行") { Task { await loadMore() } }
+            }
+        } else if hasNext {
+            ProgressView().task(id: works.count) { await loadMore() }
+        } else if works.isEmpty {
+            ContentUnavailableView.search
+        }
+    }
+
+    private func reload() async {
+        works = []
+        seen = []
+        page = 0
+        hasNext = true
+        error = nil
+        await loadMore()
+    }
+
+    private func loadMore() async {
+        guard !isLoading, hasNext else { return }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let result = try await app.library.works(page: page + 1, order: order, keyword: keyword)
+            // 新着が増えるとページ境界がずれて重複するので弾く
+            works += result.works.filter { seen.insert($0.id).inserted }
+            page = result.pagination.currentPage
+            hasNext = result.pagination.hasNext
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+struct WorkCard: View {
+    let work: Work
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Cover(url: work.mainCoverUrl)
+                .clipShape(.rect(cornerRadius: 16))
+            Text(work.title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            Text(work.name)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            if work.rating > 0 {
+                Label(work.rating.formatted(.number.precision(.fractionLength(2))), systemImage: "star.fill")
+                    .font(.caption2)
+                    .foregroundStyle(Palette.tertiary)
+            }
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// 4:3 のカバー画像。読み込み中は MD3 の surfaceContainer で埋める。
+struct Cover: View {
+    let url: String
+
+    var body: some View {
+        Palette.surfaceContainer
+            .aspectRatio(4 / 3, contentMode: .fit)
+            .overlay {
+                AsyncImage(url: URL(string: url)) { $0.resizable().scaledToFill() } placeholder: { EmptyView() }
+            }
+            .clipped()
+            .accessibilityHidden(true)
+    }
+}
