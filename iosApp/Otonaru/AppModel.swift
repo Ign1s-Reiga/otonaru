@@ -24,7 +24,7 @@ final class AppModel {
     let library: Library
     /// ダウンロード中のトラック id → 0...1（失敗は -1）
     private(set) var progress: [String: Float] = [:]
-    @ObservationIgnored private var stopWatching: (() -> KotlinUnit)?
+    @ObservationIgnored private var stopWatching: (() -> Void)?
 
     init() {
         let root = URL.documentsDirectory.appending(path: "Downloads", directoryHint: .isDirectory)

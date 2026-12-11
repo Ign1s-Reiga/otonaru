@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "app.otonaru.android"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } } // Compose 1.13 / Coil 3.7 が 37.1 以上を要求
 
     defaultConfig {
         applicationId = "app.otonaru"
