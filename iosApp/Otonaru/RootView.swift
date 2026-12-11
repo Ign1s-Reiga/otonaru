@@ -1,33 +1,68 @@
 import SwiftUI
+import UIKit
 
-/// iPhone は下部のタブバー、iPad / Mac はファイルアプリのように左から出てくるサイドバー。
+/// iPhone は下部のタブバー。iPad / Mac は上部のタブバーで、左上のボタンからサイドバーに切り替えられる。
+/// サイドバーは画面を分割せず、ファイルアプリのように左からコンテンツの上に重なって出る。
 struct RootView: View {
-    // 幅（size class）ではなく端末で決める。幅で切り替えると、iPad の分割表示や iPhone の横向きで
-    // 画面の作りごと入れ替わり、開いていた画面が全部閉じてしまう。狭い iPad ではサイドバーが一覧画面に畳まれる
-    private let usesSidebar = UIDevice.current.userInterfaceIdiom != .phone
+    // ミニプレーヤーの置き場所は端末で決める（端末は変わらないので、実行中に画面の作りが入れ替わることはない）
+    private let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+    @Environment(AppModel.self) private var app
+    @Environment(PlayerModel.self) private var player
     @State private var showsPlayer = false
 
     var body: some View {
-        Group {
-            if usesSidebar {
-                SidebarRoot(showsPlayer: $showsPlayer)
-            } else {
-                TabRoot(showsPlayer: $showsPlayer)
+        miniPlayer(on: tabs)
+            .sheet(isPresented: $showsPlayer) {
+                NowPlayingView()
+            }
+    }
+
+    private var tabs: some View {
+        TabView {
+            ForEach(Section.allCases, id: \.self) { section in
+                Tab(section.title(app.strings), systemImage: section.symbol) {
+                    NavigationStack { section.content }
+                        .background(SidebarOverlap())
+                }
+            }
+            Tab(role: .search) {
+                NavigationStack { SearchView() }
             }
         }
-        .sheet(isPresented: $showsPlayer) {
-            NowPlayingView()
+        .tabViewStyle(.sidebarAdaptable)
+    }
+
+    @ViewBuilder
+    private func miniPlayer(on tabs: some View) -> some View {
+        if isPhone {
+            // Liquid Glass のタブバー：スクロールで縮み、ミニプレーヤーをその上に載せる
+            tabs
+                .tabBarMinimizeBehavior(.onScrollDown)
+                .tabViewBottomAccessory {
+                    MiniPlayer { showsPlayer = true }
+                }
+        } else {
+            // 上部タブバーの iPad では、ミニプレーヤーを画面下にガラスのカプセルで浮かせる
+            tabs.safeAreaInset(edge: .bottom) {
+                if player.current != nil {
+                    MiniPlayer { showsPlayer = true }
+                        .padding(.vertical, 10)
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .padding(.horizontal)
+                        .padding(.bottom, 8)
+                        .frame(maxWidth: 560)
+                }
+            }
         }
     }
 }
 
 private enum Section: CaseIterable, Hashable {
-    case home, search, playlists, downloads, settings
+    case home, playlists, downloads, settings
 
     var symbol: String {
         switch self {
         case .home: "house"
-        case .search: "magnifyingglass"
         case .playlists: "music.note.list"
         case .downloads: "arrow.down.circle"
         case .settings: "gearshape"
@@ -37,7 +72,6 @@ private enum Section: CaseIterable, Hashable {
     func title(_ s: Strings) -> String {
         switch self {
         case .home: s.home
-        case .search: s.search
         case .playlists: s.playlists
         case .downloads: s.downloads
         case .settings: s.settings
@@ -47,7 +81,6 @@ private enum Section: CaseIterable, Hashable {
     @ViewBuilder var content: some View {
         switch self {
         case .home: BrowseView()
-        case .search: SearchView()
         case .playlists: PlaylistsView()
         case .downloads: DownloadsView()
         case .settings: SettingsView()
@@ -55,56 +88,21 @@ private enum Section: CaseIterable, Hashable {
     }
 }
 
-private struct TabRoot: View {
-    @Binding var showsPlayer: Bool
-    @Environment(AppModel.self) private var app
+/// SwiftUI の TabView にはサイドバーをコンテンツに重ねる指定が無いので、裏にある UITabBarController に直接指定する。
+/// 見つからなければ何もしない（その場合は OS 標準どおり、サイドバーの分だけコンテンツが右にずれる）。
+private struct SidebarOverlap: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Probe { Probe() }
+    func updateUIViewController(_ controller: Probe, context: Context) {}
 
-    var body: some View {
-        TabView {
-            ForEach([Section.home, .playlists, .downloads, .settings], id: \.self) { section in
-                Tab(section.title(app.strings), systemImage: section.symbol) {
-                    NavigationStack { section.content }
-                }
-            }
-            Tab(role: .search) {
-                NavigationStack { SearchView() }
-            }
+    final class Probe: UIViewController {
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.isUserInteractionEnabled = false
         }
-        // Liquid Glass のタブバー：スクロールで縮み、ミニプレーヤーをその上に載せる
-        .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory {
-            MiniPlayer { showsPlayer = true }
-        }
-    }
-}
 
-private struct SidebarRoot: View {
-    @Binding var showsPlayer: Bool
-    @Environment(AppModel.self) private var app
-    @Environment(PlayerModel.self) private var player
-    @State private var section: Section? = .home
-
-    var body: some View {
-        NavigationSplitView {
-            List(Section.allCases, id: \.self, selection: $section) { item in
-                Label(item.title(app.strings), systemImage: item.symbol)
-            }
-            .navigationTitle("otonaru")
-        } detail: {
-            NavigationStack { (section ?? .home).content }
-                // 項目を切り替えたら、前の項目で開いていた画面は閉じる
-                .id(section)
-                // タブバーが無いので、ミニプレーヤーは画面下にガラスのカプセルで浮かせる
-                .safeAreaInset(edge: .bottom) {
-                    if player.current != nil {
-                        MiniPlayer { showsPlayer = true }
-                            .padding(.vertical, 10)
-                            .glassEffect(.regular.interactive(), in: .capsule)
-                            .padding(.horizontal)
-                            .padding(.bottom, 8)
-                            .frame(maxWidth: 560)
-                    }
-                }
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            tabBarController?.sidebar.preferredLayout = .overlap
         }
     }
 }
