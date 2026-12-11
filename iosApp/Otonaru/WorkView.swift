@@ -6,6 +6,7 @@ struct WorkView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(PlayerModel.self) private var player
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var tracks: [Track]?
     @State private var showsPlaylists = false
     @State private var search: SearchQuery?
@@ -57,9 +58,30 @@ struct WorkView: View {
     }
 
     private var header: some View {
+        Group {
+            if sizeClass == .regular {
+                // iPad など幅が広いときは、デスクトップと同じくカバーの右に情報を並べる（横向きでカバーが画面を占めないように）
+                HStack(alignment: .top, spacing: 24) {
+                    cover.frame(width: 360)
+                    info.frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    cover
+                    info
+                }
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+    }
+
+    private var cover: some View {
+        Cover(url: work.mainCoverUrl)
+            .clipShape(.rect(cornerRadius: 20))
+    }
+
+    private var info: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Cover(url: work.mainCoverUrl)
-                .clipShape(.rect(cornerRadius: 20))
             Text(work.title)
                 .font(.title3.bold())
             // サークル・CV・タグはサイトの検索構文（$circle:名前$ など）で絞り込む。
@@ -98,7 +120,6 @@ struct WorkView: View {
                 }
             }
         }
-        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
     }
 
     private func load() async {
