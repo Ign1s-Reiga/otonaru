@@ -17,6 +17,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,7 +35,9 @@ import net.reiga7953.otonaru.shared.Work
 @Composable
 fun OtonaruApp(library: Library, player: AudioPlayer) {
     val settings by library.settings.collectAsState()
-    OtonaruTheme(dark = settings.theme.isDark()) { AppContent(library, player) }
+    OtonaruTheme(dark = settings.theme.isDark()) {
+        CompositionLocalProvider(LocalStrings provides stringsFor(settings.language)) { AppContent(library, player) }
+    }
 }
 
 @Composable
@@ -53,6 +56,8 @@ private fun AppContent(library: Library, player: AudioPlayer) {
     var opened by remember { mutableStateOf<Work?>(null) }
     var showPlayer by rememberSaveable { mutableStateOf(false) }
     val state by player.state.collectAsState()
+    val settings by library.settings.collectAsState()
+    val s = LocalStrings.current
 
     PlatformBackHandler(enabled = opened != null) { opened = null }
 
@@ -64,12 +69,12 @@ private fun AppContent(library: Library, player: AudioPlayer) {
                     title = { Text(work.sourceId, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = {
                         IconButton(onClick = { opened = null }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "戻る")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.back)
                         }
                     },
                 )
             } else {
-                TopAppBar(title = { Text(listOf("otonaru", "ダウンロード", "設定")[tab]) })
+                TopAppBar(title = { Text(listOf("otonaru", s.downloads, s.settings)[tab]) })
             }
         },
         bottomBar = {
@@ -80,19 +85,19 @@ private fun AppContent(library: Library, player: AudioPlayer) {
                         selected = tab == 0,
                         onClick = { tab = 0; opened = null },
                         icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                        label = { Text("ホーム") },
+                        label = { Text(s.home) },
                     )
                     NavigationBarItem(
                         selected = tab == 1,
                         onClick = { tab = 1; opened = null },
                         icon = { Icon(Icons.Filled.Download, contentDescription = null) },
-                        label = { Text("ダウンロード") },
+                        label = { Text(s.downloads) },
                     )
                     NavigationBarItem(
                         selected = tab == 2,
                         onClick = { tab = 2; opened = null },
                         icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                        label = { Text("設定") },
+                        label = { Text(s.settings) },
                     )
                 }
             }
@@ -111,5 +116,5 @@ private fun AppContent(library: Library, player: AudioPlayer) {
         }
     }
 
-    if (showPlayer && state.item != null) PlayerSheet(state, player, onDismiss = { showPlayer = false })
+    if (showPlayer && state.item != null) PlayerSheet(state, player, settings.rewindSeconds, settings.forwardSeconds, onDismiss = { showPlayer = false })
 }

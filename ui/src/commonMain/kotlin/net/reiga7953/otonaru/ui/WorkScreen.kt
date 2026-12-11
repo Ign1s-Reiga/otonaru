@@ -77,6 +77,7 @@ fun WorkScreen(
         }
     }
     val progress by library.progress.collectAsState()
+    val s = LocalStrings.current
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item { WorkHeader(work, onTag) }
@@ -85,18 +86,18 @@ fun WorkScreen(
         when {
             list != null -> {
                 fun play(index: Int) = player.play(
-                    list.map { QueueItem(it.id, it.title, work.name, work.mainCoverUrl, library.localPath(work, it) ?: it.streamUrl) },
+                    list.map { QueueItem(it.id, it.title, work.name, work.mainCoverUrl, library.playbackUri(work, it)) },
                     index,
                 )
                 item {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { play(0) }, enabled = list.isNotEmpty()) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                            Text("再生")
+                            Text(s.play)
                         }
                         OutlinedButton(onClick = { library.download(work, list) }, enabled = list.isNotEmpty()) {
                             Icon(Icons.Filled.Download, contentDescription = null)
-                            Text("すべてダウンロード")
+                            Text(s.downloadAll)
                         }
                     }
                 }
@@ -114,7 +115,7 @@ fun WorkScreen(
                         leadingContent = {
                             Icon(
                                 if (playing) Icons.Filled.GraphicEq else Icons.Filled.PlayArrow,
-                                contentDescription = if (playing) "再生中" else null,
+                                contentDescription = if (playing) s.nowPlaying else null,
                                 tint = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
@@ -133,7 +134,7 @@ fun WorkScreen(
             failure != null -> item {
                 Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(failure, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = { attempt++ }) { Text("再試行") }
+                    TextButton(onClick = { attempt++ }) { Text(s.retry) }
                 }
             }
             else -> item {
@@ -160,17 +161,21 @@ private fun WorkHeader(work: Work, onTag: (String) -> Unit) {
             Text("CV: ${work.vaNames}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            work.tags.forEach { tag -> SuggestionChip(onClick = { onTag(tag.displayName) }, label = { Text(tag.displayName) }) }
+            val language = LocalStrings.current.language
+            work.tags.forEach { tag -> SuggestionChip(onClick = { onTag(tag.label(language)) }, label = { Text(tag.label(language)) }) }
         }
     }
 }
 
 @Composable
-private fun DownloadState(value: Float?, downloaded: Boolean, onDownload: () -> Unit) = when {
-    value != null && value >= 0f -> CircularProgressIndicator(progress = { value }, modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
-    downloaded -> Icon(Icons.Filled.DownloadDone, contentDescription = "ダウンロード済み", tint = MaterialTheme.colorScheme.primary)
-    else -> IconButton(onClick = onDownload) {
-        if (value != null) Icon(Icons.Filled.ErrorOutline, contentDescription = "失敗。再試行", tint = MaterialTheme.colorScheme.error)
-        else Icon(Icons.Filled.Download, contentDescription = "ダウンロード")
+private fun DownloadState(value: Float?, downloaded: Boolean, onDownload: () -> Unit) {
+    val s = LocalStrings.current
+    when {
+        value != null && value >= 0f -> CircularProgressIndicator(progress = { value }, modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
+        downloaded -> Icon(Icons.Filled.DownloadDone, contentDescription = s.downloaded, tint = MaterialTheme.colorScheme.primary)
+        else -> IconButton(onClick = onDownload) {
+            if (value != null) Icon(Icons.Filled.ErrorOutline, contentDescription = s.downloadFailed, tint = MaterialTheme.colorScheme.error)
+            else Icon(Icons.Filled.Download, contentDescription = s.download)
+        }
     }
 }

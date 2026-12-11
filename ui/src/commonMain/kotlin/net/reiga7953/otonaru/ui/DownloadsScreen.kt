@@ -32,7 +32,7 @@ fun DownloadsScreen(library: Library, onOpen: (Work) -> Unit, modifier: Modifier
 
     if (works.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("ダウンロードした作品はありません", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(LocalStrings.current.noDownloads, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }

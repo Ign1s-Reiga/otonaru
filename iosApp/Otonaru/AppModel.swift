@@ -7,15 +7,6 @@ extension Track: @retroactive Identifiable {}
 
 extension Order {
     static let all: [Order] = [.newest, .popular, .rating]
-
-    var label: String {
-        switch self {
-        case .newest: "新着"
-        case .popular: "人気"
-        case .rating: "高評価"
-        default: name
-        }
-    }
 }
 
 /// Kotlin の Library と、そのダウンロード進捗を SwiftUI に渡す。
@@ -26,6 +17,8 @@ final class AppModel {
     private(set) var progress: [String: Float] = [:]
     private(set) var settings: Settings
     @ObservationIgnored private var stopWatching: [() -> Void] = []
+
+    var strings: Strings { .of(settings.language) }
 
     /// nil はシステムに従う
     var colorScheme: ColorScheme? {

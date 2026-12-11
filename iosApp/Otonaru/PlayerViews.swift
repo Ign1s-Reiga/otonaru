@@ -3,6 +3,7 @@ import SwiftUI
 /// タブバー上の Liquid Glass アクセサリに載るミニプレーヤー。
 struct MiniPlayer: View {
     let open: () -> Void
+    @Environment(AppModel.self) private var app
     @Environment(PlayerModel.self) private var player
 
     var body: some View {
@@ -16,7 +17,7 @@ struct MiniPlayer: View {
                     .clipShape(.rect(cornerRadius: 8))
                     .accessibilityHidden(true)
 
-                    Text(player.current?.title ?? "再生していません")
+                    Text(player.current?.title ?? app.strings.notPlaying)
                         .font(.subheadline.weight(.medium))
                         .lineLimit(1)
                     Spacer(minLength: 0)
@@ -25,11 +26,11 @@ struct MiniPlayer: View {
             }
             .buttonStyle(.plain)
             .disabled(player.current == nil)
-            .accessibilityHint("再生画面を開く")
+            .accessibilityHint(app.strings.openPlayer)
 
             Group {
-                Button(player.isPlaying ? "一時停止" : "再生", systemImage: player.isPlaying ? "pause.fill" : "play.fill", action: player.toggle)
-                Button("次へ", systemImage: "forward.fill", action: player.next)
+                Button(player.isPlaying ? app.strings.pause : app.strings.play, systemImage: player.isPlaying ? "pause.fill" : "play.fill", action: player.toggle)
+                Button(app.strings.next, systemImage: "forward.fill", action: player.next)
             }
             .labelStyle(.iconOnly)
             .disabled(player.current == nil)
@@ -39,6 +40,7 @@ struct MiniPlayer: View {
 }
 
 struct NowPlayingView: View {
+    @Environment(AppModel.self) private var app
     @Environment(PlayerModel.self) private var player
     @State private var scrub: Double?
 
@@ -74,7 +76,7 @@ struct NowPlayingView: View {
                         self.scrub = nil
                     }
                 }
-                .accessibilityLabel("再生位置")
+                .accessibilityLabel(app.strings.playbackPosition)
                 HStack {
                     Text(format(shownPosition))
                     Spacer()
@@ -85,17 +87,29 @@ struct NowPlayingView: View {
             }
 
             // 操作ボタンはコントロール層なので Liquid Glass。中央の再生ボタンだけ MD3 primary で強調
-            GlassEffectContainer(spacing: 20) {
-                HStack(spacing: 20) {
-                    Button("前へ", systemImage: "backward.fill", action: player.previous)
+            GlassEffectContainer(spacing: 14) {
+                HStack(spacing: 14) {
+                    let rewind = app.settings.rewindSeconds
+                    let forward = app.settings.forwardSeconds
+                    // SF Symbols は gobackward / goforward の 5・10・15・30 秒を持っている
+                    Button(app.strings.rewindBy(rewind), systemImage: "gobackward.\(rewind)") {
+                        player.seek(to: max(shownPosition - Double(rewind), 0))
+                    }
+                    .buttonStyle(.glass)
+                    Button(app.strings.previous, systemImage: "backward.fill", action: player.previous)
                         .buttonStyle(.glass)
                         .controlSize(.large)
-                    Button(player.isPlaying ? "一時停止" : "再生", systemImage: player.isPlaying ? "pause.fill" : "play.fill", action: player.toggle)
+                    Button(player.isPlaying ? app.strings.pause : app.strings.play, systemImage: player.isPlaying ? "pause.fill" : "play.fill", action: player.toggle)
                         .buttonStyle(.glassProminent)
                         .controlSize(.extraLarge)
-                    Button("次へ", systemImage: "forward.fill", action: player.next)
+                    Button(app.strings.next, systemImage: "forward.fill", action: player.next)
                         .buttonStyle(.glass)
                         .controlSize(.large)
+                    Button(app.strings.forwardBy(forward), systemImage: "goforward.\(forward)") {
+                        let target = shownPosition + Double(forward)
+                        player.seek(to: player.duration > 0 ? min(target, player.duration) : target)
+                    }
+                    .buttonStyle(.glass)
                 }
                 .labelStyle(.iconOnly)
                 .buttonBorderShape(.circle)

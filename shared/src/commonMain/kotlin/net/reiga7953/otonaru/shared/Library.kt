@@ -26,12 +26,12 @@ import kotlinx.io.writeString
  * 保存レイアウト: `<root>/<workId>/{work.json, tracks.json, <フォルダ>/<ファイル>}`。
  * 設定は他アプリから読めない場所に置けるよう `<configDir>/settings.json` に分ける。
  */
-class Library(rootPath: String, configDir: String, baseUrl: String = AsmrApi.DEFAULT_BASE_URL) {
+class Library(rootPath: String, configDir: String) {
     constructor(rootPath: String) : this(rootPath, rootPath)
 
     private val root = Path(rootPath)
     private val settingsFile = Path(configDir, SETTINGS_FILE)
-    private val api = AsmrApi(baseUrl)
+    private val api = AsmrApi()
     private val downloader = SegmentedDownloader(api.client)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val fileSlots = Semaphore(MAX_PARALLEL_FILES)
@@ -51,12 +51,17 @@ class Library(rootPath: String, configDir: String, baseUrl: String = AsmrApi.DEF
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
     init {
-        api.token = _settings.value.token
+        apply(_settings.value)
     }
 
     fun setTheme(theme: ThemeMode) = updateSettings { it.copy(theme = theme) }
+    fun setLanguage(language: Language) = updateSettings { it.copy(language = language) }
+    fun setServer(server: Server) = updateSettings { it.copy(server = server) }
+    fun setForwardSeconds(seconds: Int) = updateSettings { it.copy(forwardSeconds = seconds) }
+    fun setRewindSeconds(seconds: Int) = updateSettings { it.copy(rewindSeconds = seconds) }
+    fun setQuality(quality: StreamQuality) = updateSettings { it.copy(quality = quality) }
 
-    /** 失敗時は [LoginException]（画面に出せる文）を投げる。 */
+    /** 失敗時は理由付きの [LoginException] を投げる。 */
     @Throws(Exception::class)
     suspend fun login(name: String, password: String) {
         val token = api.login(name.trim(), password)
@@ -76,7 +81,7 @@ class Library(rootPath: String, configDir: String, baseUrl: String = AsmrApi.DEF
 
     private fun updateSettings(change: (Settings) -> Settings) {
         val next = _settings.updateAndGet(change)
-        api.token = next.token
+        apply(next)
         settingsFile.parent?.let { SystemFileSystem.createDirectories(it) }
         writeText(settingsFile, AsmrJson.encodeToString(Settings.serializer(), next))
     }
@@ -98,6 +103,17 @@ class Library(rootPath: String, configDir: String, baseUrl: String = AsmrApi.DEF
         }
         return parseTracks(json)
     }
+
+    private fun apply(settings: Settings) {
+        api.baseUrl = settings.server.url
+        api.token = settings.token
+    }
+
+    /** 再生に使う URI。ダウンロード済みならローカルパス、なければ設定の品質に合わせた配信 URL。 */
+    fun playbackUri(work: Work, track: Track): String =
+        localPath(work, track)
+            ?: track.lowQualityUrl?.takeIf { settings.value.quality == StreamQuality.SMOOTH }
+            ?: track.streamUrl
 
     fun localPath(work: Work, track: Track): String? =
         fileOf(work, track).takeIf { SystemFileSystem.exists(it) }?.toString()

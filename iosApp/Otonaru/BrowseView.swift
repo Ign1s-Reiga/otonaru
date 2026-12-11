@@ -2,6 +2,7 @@ import Shared
 import SwiftUI
 
 struct BrowseView: View {
+    @Environment(AppModel.self) private var app
     @State private var order = Order.newest
 
     var body: some View {
@@ -11,11 +12,11 @@ struct BrowseView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Picker("並び順", selection: $order) {
-                            ForEach(Order.all, id: \.self) { Text($0.label).tag($0) }
+                        Picker(app.strings.sort, selection: $order) {
+                            ForEach(Order.all, id: \.self) { Text(app.strings.label($0)).tag($0) }
                         }
                     } label: {
-                        Label("並び順", systemImage: "arrow.up.arrow.down")
+                        Label(app.strings.sort, systemImage: "arrow.up.arrow.down")
                     }
                 }
             }
@@ -23,6 +24,7 @@ struct BrowseView: View {
 }
 
 struct SearchView: View {
+    @Environment(AppModel.self) private var app
     @State private var text = ""
     @State private var submitted = ""
 
@@ -30,16 +32,16 @@ struct SearchView: View {
         Group {
             if submitted.isEmpty {
                 ContentUnavailableView(
-                    "作品を検索",
+                    app.strings.searchWorks,
                     systemImage: "magnifyingglass",
-                    description: Text("タイトル・サークル・声優・タグで探せます")
+                    description: Text(app.strings.searchHint)
                 )
             } else {
                 WorkGrid(keyword: submitted, order: .newest).id(submitted)
             }
         }
-        .navigationTitle("検索")
-        .searchable(text: $text, prompt: "タイトル・サークル・声優・タグ")
+        .navigationTitle(app.strings.search)
+        .searchable(text: $text, prompt: app.strings.searchPrompt)
         .onSubmit(of: .search) { submitted = text.trimmingCharacters(in: .whitespaces) }
     }
 }
@@ -78,11 +80,11 @@ struct WorkGrid: View {
     @ViewBuilder private var footer: some View {
         if let error {
             ContentUnavailableView {
-                Label("読み込めませんでした", systemImage: "wifi.exclamationmark")
+                Label(app.strings.loadFailed, systemImage: "wifi.exclamationmark")
             } description: {
                 Text(error)
             } actions: {
-                Button("再試行") { Task { await loadMore() } }
+                Button(app.strings.retry) { Task { await loadMore() } }
             }
         } else if hasNext {
             ProgressView()

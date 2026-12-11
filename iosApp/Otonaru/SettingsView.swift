@@ -3,42 +3,67 @@ import SwiftUI
 
 extension ThemeMode {
     static let all: [ThemeMode] = [.system, .light, .dark]
-
-    var label: String {
-        switch self {
-        case .light: "ライト"
-        case .dark: "ダーク"
-        default: "システム"
-        }
-    }
 }
+
+extension StreamQuality {
+    static let all: [StreamQuality] = [.smooth, .quality]
+}
+
+private let seekOptions: [Int32] = [5, 10, 15, 30]
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var showsLogin = false
 
     var body: some View {
+        let s = app.strings
         Form {
-            Section("アカウント") {
+            Section(s.account) {
                 if let user = app.settings.userName {
-                    LabeledContent("ログイン中", value: user)
-                    Button("ログアウト", role: .destructive) { app.library.logout() }
+                    LabeledContent(s.loggedIn, value: user)
+                    Button(s.logout, role: .destructive) { app.library.logout() }
                 } else {
                     Button { showsLogin = true } label: {
-                        Label("asmr.one のアカウントでログイン", systemImage: "person.crop.circle")
+                        Label(s.loginHint, systemImage: "person.crop.circle")
                     }
                 }
             }
 
-            Section("外観") {
-                Picker("テーマ", selection: Binding(get: { app.settings.theme }, set: { app.library.setTheme(theme: $0) })) {
-                    ForEach(ThemeMode.all, id: \.self) { Text($0.label).tag($0) }
+            Section(s.general) {
+                Picker(s.language, selection: binding(\.language, app.library.setLanguage(language:))) {
+                    ForEach(Language.companion.all, id: \.self) { Text($0.label).tag($0) }
+                }
+                Picker(s.server, selection: binding(\.server, app.library.setServer(server:))) {
+                    ForEach(Server.companion.all, id: \.self) { Text($0.label).tag($0) }
+                }
+            }
+
+            Section(s.appearance) {
+                Picker(s.theme, selection: binding(\.theme, app.library.setTheme(theme:))) {
+                    ForEach(ThemeMode.all, id: \.self) { Text(s.label($0)).tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
+
+            Section(s.player) {
+                Picker(s.forwardSeek, selection: binding(\.forwardSeconds, app.library.setForwardSeconds(seconds:))) {
+                    ForEach(seekOptions, id: \.self) { Text(s.seconds($0)).tag($0) }
+                }
+                Picker(s.rewindSeek, selection: binding(\.rewindSeconds, app.library.setRewindSeconds(seconds:))) {
+                    ForEach(seekOptions, id: \.self) { Text(s.seconds($0)).tag($0) }
+                }
+                Picker(s.streamingQuality, selection: binding(\.quality, app.library.setQuality(quality:))) {
+                    ForEach(StreamQuality.all, id: \.self) { Text(s.label($0)).tag($0) }
+                }
+            }
         }
-        .navigationTitle("設定")
+        .navigationTitle(s.settings)
         .sheet(isPresented: $showsLogin) { LoginSheet() }
+    }
+
+    /// 設定値は Kotlin 側が持つので、読み取りは app.settings、書き込みは Library のセッター経由にする。
+    private func binding<T>(_ keyPath: KeyPath<Settings, T>, _ set: @escaping (T) -> Void) -> Binding<T> {
+        Binding(get: { app.settings[keyPath: keyPath] }, set: set)
     }
 }
 
@@ -52,32 +77,33 @@ private struct LoginSheet: View {
     @State private var loginError: String?
 
     var body: some View {
+        let s = app.strings
         NavigationStack {
             Form {
                 Section {
-                    TextField("ユーザー名", text: $name)
+                    TextField(s.userName, text: $name)
                         .textContentType(.username)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    SecureField("パスワード", text: $password)
+                    SecureField(s.password, text: $password)
                         .textContentType(.password)
                         .onSubmit { Task { await login() } }
                 } footer: {
                     if let loginError { Text(loginError).foregroundStyle(.red) }
                 }
             }
-            .navigationTitle("ログイン")
+            .navigationTitle(s.login)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("キャンセル", role: .cancel) { dismiss() }
+                    Button(s.cancel, role: .cancel) { dismiss() }
                         .disabled(isLoggingIn)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if isLoggingIn {
                         ProgressView()
                     } else {
-                        Button("ログイン") { Task { await login() } }
+                        Button(s.login) { Task { await login() } }
                             .disabled(name.isEmpty || password.isEmpty)
                     }
                 }
@@ -95,7 +121,7 @@ private struct LoginSheet: View {
             try await app.library.login(name: name, password: password)
             dismiss()
         } catch {
-            loginError = error.localizedDescription
+            loginError = app.strings.loginError(error)
         }
     }
 }

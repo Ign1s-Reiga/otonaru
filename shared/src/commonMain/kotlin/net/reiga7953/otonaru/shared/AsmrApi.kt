@@ -41,9 +41,12 @@ fun defaultHttpClient(): HttpClient = HttpClient {
 
 /** Kikoeru 互換 API。baseUrl をミラー（api.asmr-200.com 等）に差し替え可能。 */
 class AsmrApi(
-    private val baseUrl: String = DEFAULT_BASE_URL,
+    baseUrl: String = DEFAULT_BASE_URL,
     val client: HttpClient = defaultHttpClient(),
 ) {
+    @Volatile
+    var baseUrl: String = baseUrl
+
     /** ログイン中は API 要求に Bearer トークンを付ける。 */
     @Volatile
     var token: String? = null
@@ -52,20 +55,19 @@ class AsmrApi(
         token?.let { bearerAuth(it) }
     }
 
-    /** 成功時はトークンを返す。失敗理由は画面にそのまま出せる文で投げる。 */
+    /** 成功時はトークンを返す。失敗は理由付きの [LoginException]（文言は画面側の言語で作る）。 */
     suspend fun login(name: String, password: String): String = try {
         client.post(URLBuilder(baseUrl).apply { appendPathSegments("api", "auth", "me") }.buildString()) {
             contentType(ContentType.Application.Json)
             setBody(LoginRequest(name, password))
         }.body<LoginResponse>().token
     } catch (e: ClientRequestException) {
-        throw LoginException(
-            when (e.response.status) {
-                HttpStatusCode.Unauthorized -> "ユーザー名またはパスワードが違います"
-                HttpStatusCode.UnprocessableEntity -> "ユーザー名とパスワードは 5 文字以上で入力してください"
-                else -> "ログインできませんでした（${e.response.status.value}）"
-            }
-        )
+        val reason = when (e.response.status) {
+            HttpStatusCode.Unauthorized -> LoginError.WRONG_CREDENTIALS
+            HttpStatusCode.UnprocessableEntity -> LoginError.INVALID_INPUT
+            else -> LoginError.OTHER
+        }
+        throw LoginException(reason, e.response.status.value)
     }
 
     suspend fun works(page: Int = 1, order: Order = Order.NEWEST, keyword: String? = null): WorksPage {
@@ -86,11 +88,13 @@ class AsmrApi(
             .bodyAsText()
 
     companion object {
-        const val DEFAULT_BASE_URL = "https://api.asmr.one"
+        val DEFAULT_BASE_URL = Server.ORIGINAL.url
     }
 }
 
-class LoginException(message: String) : Exception(message)
+enum class LoginError { WRONG_CREDENTIALS, INVALID_INPUT, OTHER }
+
+class LoginException(val reason: LoginError, val status: Int) : Exception("login failed: $reason ($status)")
 
 @Serializable
 private class LoginRequest(val name: String, val password: String)

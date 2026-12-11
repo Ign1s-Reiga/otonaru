@@ -1,0 +1,129 @@
+import Foundation
+import Shared
+
+/// 画面の文言。Android / Desktop の Strings.kt と同じ内容を、設定の言語（日本語・English・中文）で切り替える。
+struct Strings {
+    let home, downloads, settings, search: String
+    let searchPrompt, searchWorks, searchHint, sort: String
+    let newest, popular, topRated: String
+    let loadFailed, retry: String
+    let noDownloads, noDownloadsHint: String
+    let notPlaying, openPlayer, playbackPosition: String
+    let play, pause, next, previous, nowPlaying: String
+    let tracks, playAll, downloadAll, download, downloaded: String
+    let downloading: (Int) -> String
+    let rewindBy, forwardBy: (Int32) -> String
+    let account, login, loginHint, loggedIn, logout, userName, password, cancel: String
+    let wrongCredentials, invalidInput: String
+    let loginFailed: (Int32) -> String
+    let general, language, server, appearance, theme, themeSystem, themeLight, themeDark: String
+    let player, forwardSeek, rewindSeek: String
+    let seconds: (Int32) -> String
+    let streamingQuality, qualityFirst, smoothFirst: String
+
+    static let ja = Strings(
+        home: "ホーム", downloads: "ダウンロード", settings: "設定", search: "検索",
+        searchPrompt: "タイトル・サークル・声優・タグ", searchWorks: "作品を検索",
+        searchHint: "タイトル・サークル・声優・タグで探せます", sort: "並び順",
+        newest: "新着", popular: "人気", topRated: "高評価",
+        loadFailed: "読み込めませんでした", retry: "再試行",
+        noDownloads: "ダウンロードした作品はありません", noDownloadsHint: "作品ページのダウンロードボタンから保存できます",
+        notPlaying: "再生していません", openPlayer: "再生画面を開く", playbackPosition: "再生位置",
+        play: "再生", pause: "一時停止", next: "次へ", previous: "前へ", nowPlaying: "再生中",
+        tracks: "トラック", playAll: "すべて再生", downloadAll: "すべてダウンロード", download: "ダウンロード", downloaded: "ダウンロード済み",
+        downloading: { "ダウンロード中 \($0)%" },
+        rewindBy: { "\($0)秒戻る" }, forwardBy: { "\($0)秒進む" },
+        account: "アカウント", login: "ログイン", loginHint: "asmr.one のアカウントでログイン", loggedIn: "ログイン中",
+        logout: "ログアウト", userName: "ユーザー名", password: "パスワード", cancel: "キャンセル",
+        wrongCredentials: "ユーザー名またはパスワードが違います", invalidInput: "ユーザー名とパスワードは 5 文字以上で入力してください",
+        loginFailed: { "ログインできませんでした（\($0)）" },
+        general: "一般", language: "言語", server: "サーバー", appearance: "外観", theme: "テーマ",
+        themeSystem: "システム", themeLight: "ライト", themeDark: "ダーク",
+        player: "プレイヤー", forwardSeek: "早送りの秒数", rewindSeek: "巻き戻しの秒数",
+        seconds: { "\($0) 秒" },
+        streamingQuality: "ストリーミング品質", qualityFirst: "音質優先", smoothFirst: "なめらかさ優先"
+    )
+
+    static let en = Strings(
+        home: "Home", downloads: "Downloads", settings: "Settings", search: "Search",
+        searchPrompt: "Title, circle, voice actor, tag", searchWorks: "Search works",
+        searchHint: "Search by title, circle, voice actor or tag", sort: "Sort",
+        newest: "Newest", popular: "Popular", topRated: "Top rated",
+        loadFailed: "Couldn't load", retry: "Retry",
+        noDownloads: "No downloaded works", noDownloadsHint: "Use the download button on a work page to save it",
+        notPlaying: "Not playing", openPlayer: "Open player", playbackPosition: "Playback position",
+        play: "Play", pause: "Pause", next: "Next", previous: "Previous", nowPlaying: "Now playing",
+        tracks: "Tracks", playAll: "Play all", downloadAll: "Download all", download: "Download", downloaded: "Downloaded",
+        downloading: { "Downloading \($0)%" },
+        rewindBy: { "Back \($0) seconds" }, forwardBy: { "Forward \($0) seconds" },
+        account: "Account", login: "Log in", loginHint: "Log in with your asmr.one account", loggedIn: "Logged in",
+        logout: "Log out", userName: "Username", password: "Password", cancel: "Cancel",
+        wrongCredentials: "Incorrect username or password", invalidInput: "Username and password must be at least 5 characters",
+        loginFailed: { "Couldn't log in (\($0))" },
+        general: "General", language: "Language", server: "Server", appearance: "Appearance", theme: "Theme",
+        themeSystem: "System", themeLight: "Light", themeDark: "Dark",
+        player: "Player", forwardSeek: "Forward seek time", rewindSeek: "Rewind seek time",
+        seconds: { "\($0) seconds" },
+        streamingQuality: "Streaming quality", qualityFirst: "Quality first", smoothFirst: "Smooth first"
+    )
+
+    static let zh = Strings(
+        home: "首页", downloads: "下载", settings: "设置", search: "搜索",
+        searchPrompt: "标题、社团、声优、标签", searchWorks: "搜索作品",
+        searchHint: "可按标题、社团、声优、标签搜索", sort: "排序",
+        newest: "最新", popular: "热门", topRated: "高评分",
+        loadFailed: "加载失败", retry: "重试",
+        noDownloads: "没有已下载的作品", noDownloadsHint: "可在作品页面点击下载按钮保存",
+        notPlaying: "未在播放", openPlayer: "打开播放器", playbackPosition: "播放进度",
+        play: "播放", pause: "暂停", next: "下一首", previous: "上一首", nowPlaying: "正在播放",
+        tracks: "音轨", playAll: "全部播放", downloadAll: "全部下载", download: "下载", downloaded: "已下载",
+        downloading: { "下载中 \($0)%" },
+        rewindBy: { "后退 \($0) 秒" }, forwardBy: { "快进 \($0) 秒" },
+        account: "账户", login: "登录", loginHint: "使用 asmr.one 账户登录", loggedIn: "已登录",
+        logout: "退出登录", userName: "用户名", password: "密码", cancel: "取消",
+        wrongCredentials: "用户名或密码错误", invalidInput: "用户名和密码至少需要 5 个字符",
+        loginFailed: { "登录失败（\($0)）" },
+        general: "通用", language: "语言", server: "服务器", appearance: "外观", theme: "主题",
+        themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色",
+        player: "播放器", forwardSeek: "快进时间", rewindSeek: "后退时间",
+        seconds: { "\($0) 秒" },
+        streamingQuality: "串流音质", qualityFirst: "音质优先", smoothFirst: "流畅优先"
+    )
+
+    static func of(_ language: Language) -> Strings {
+        switch language {
+        case .en: .en
+        case .zh: .zh
+        default: .ja
+        }
+    }
+
+    func label(_ order: Order) -> String {
+        switch order {
+        case .popular: popular
+        case .rating: topRated
+        default: newest
+        }
+    }
+
+    func label(_ theme: ThemeMode) -> String {
+        switch theme {
+        case .light: themeLight
+        case .dark: themeDark
+        default: themeSystem
+        }
+    }
+
+    func label(_ quality: StreamQuality) -> String {
+        quality == .quality ? qualityFirst : smoothFirst
+    }
+
+    func loginError(_ error: Error) -> String {
+        guard let e = (error as NSError).userInfo["KotlinException"] as? LoginException else { return error.localizedDescription }
+        switch e.reason {
+        case .wrongCredentials: return wrongCredentials
+        case .invalidInput: return invalidInput
+        default: return loginFailed(e.status)
+        }
+    }
+}

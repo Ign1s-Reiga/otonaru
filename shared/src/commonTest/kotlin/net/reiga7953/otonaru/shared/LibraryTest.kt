@@ -15,4 +15,16 @@ class LibraryTest {
 
         assertEquals(ThemeMode.DARK, Library(dir).settings.value.theme)
     }
+
+    @Test
+    fun playbackUriFollowsStreamingQuality() {
+        val library = Library(Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString())
+        val work = Work(id = 1, title = "w")
+        val track = Track("1/1", "a.wav", "", "https://x/a.wav", "https://x/dl", 0.0, 0, lowQualityUrl = "https://x/a.m4a")
+
+        assertEquals("https://x/a.m4a", library.playbackUri(work, track))
+        library.setQuality(StreamQuality.QUALITY)
+        assertEquals("https://x/a.wav", library.playbackUri(work, track))
+        assertEquals("https://x/a.wav", library.playbackUri(work, track.copy(lowQualityUrl = null)))
+    }
 }

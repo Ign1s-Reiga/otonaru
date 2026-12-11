@@ -12,8 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Forward30
+import androidx.compose.material.icons.filled.Forward5
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Replay30
+import androidx.compose.material.icons.filled.Replay5
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,7 +70,7 @@ fun MiniPlayer(state: PlayerState, player: AudioPlayer, onOpen: () -> Unit) {
                     Text(item.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 IconButton(onClick = player::toggle) { PlayPauseIcon(state.playing) }
-                IconButton(onClick = player::next) { Icon(Icons.Filled.SkipNext, contentDescription = "次へ") }
+                IconButton(onClick = player::next) { Icon(Icons.Filled.SkipNext, contentDescription = LocalStrings.current.next) }
             }
         }
     }
@@ -70,8 +78,9 @@ fun MiniPlayer(state: PlayerState, player: AudioPlayer, onOpen: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerSheet(state: PlayerState, player: AudioPlayer, onDismiss: () -> Unit) {
+fun PlayerSheet(state: PlayerState, player: AudioPlayer, rewindSeconds: Int, forwardSeconds: Int, onDismiss: () -> Unit) {
     val item = state.item ?: return
+    val s = LocalStrings.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
@@ -103,15 +112,24 @@ fun PlayerSheet(state: PlayerState, player: AudioPlayer, onDismiss: () -> Unit) 
                     Text(formatTime(state.durationMs), style = MaterialTheme.typography.labelMedium)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { player.seekTo((state.positionMs - rewindSeconds * 1000L).coerceAtLeast(0)) }) {
+                    Icon(rewindIcon(rewindSeconds), contentDescription = s.rewindBy(rewindSeconds))
+                }
                 FilledTonalIconButton(onClick = player::previous, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.SkipPrevious, contentDescription = "前へ")
+                    Icon(Icons.Filled.SkipPrevious, contentDescription = s.previous)
                 }
                 FilledIconButton(onClick = player::toggle, modifier = Modifier.size(80.dp)) {
                     PlayPauseIcon(state.playing, Modifier.size(40.dp))
                 }
                 FilledTonalIconButton(onClick = player::next, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.SkipNext, contentDescription = "次へ")
+                    Icon(Icons.Filled.SkipNext, contentDescription = s.next)
+                }
+                IconButton(onClick = {
+                    val target = state.positionMs + forwardSeconds * 1000L
+                    player.seekTo(if (state.durationMs > 0) target.coerceAtMost(state.durationMs) else target)
+                }) {
+                    Icon(forwardIcon(forwardSeconds), contentDescription = s.forwardBy(forwardSeconds))
                 }
             }
         }
@@ -121,6 +139,21 @@ fun PlayerSheet(state: PlayerState, player: AudioPlayer, onDismiss: () -> Unit) 
 @Composable
 private fun PlayPauseIcon(playing: Boolean, modifier: Modifier = Modifier) = Icon(
     if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-    contentDescription = if (playing) "一時停止" else "再生",
+    contentDescription = LocalStrings.current.let { if (playing) it.pause else it.play },
     modifier = modifier,
 )
+
+// Material Icons に秒数入りがあるのは 5 / 10 / 30 秒だけ
+private fun rewindIcon(seconds: Int) = when (seconds) {
+    5 -> Icons.Filled.Replay5
+    10 -> Icons.Filled.Replay10
+    30 -> Icons.Filled.Replay30
+    else -> Icons.Filled.Replay
+}
+
+private fun forwardIcon(seconds: Int) = when (seconds) {
+    5 -> Icons.Filled.Forward5
+    10 -> Icons.Filled.Forward10
+    30 -> Icons.Filled.Forward30
+    else -> Icons.Filled.FastForward
+}

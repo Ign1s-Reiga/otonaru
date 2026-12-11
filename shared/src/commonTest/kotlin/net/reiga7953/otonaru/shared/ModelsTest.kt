@@ -33,7 +33,7 @@ class WorkJsonTest {
         val work = AsmrJson.decodeFromString<Work>(json)
 
         assertEquals("", work.name)
-        assertEquals("萌え", work.tags.single().displayName)
+        assertEquals("萌え", work.tags.single().label(Language.JA))
     }
 }
 

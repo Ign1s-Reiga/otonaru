@@ -42,9 +42,9 @@ class AsmrApiTest {
     }
 
     @Test
-    fun wrongPasswordBecomesReadableMessage() = runTest {
+    fun wrongPasswordIsReportedAsWrongCredentials() = runTest {
         val e = assertFailsWith<LoginException> { api(HttpStatusCode.Unauthorized).login("tester", "wrong") }
 
-        assertEquals("ユーザー名またはパスワードが違います", e.message)
+        assertEquals(LoginError.WRONG_CREDENTIALS, e.reason)
     }
 }
