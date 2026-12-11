@@ -1,9 +1,11 @@
 package net.reiga7953.otonaru.shared
 
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.cache.HttpCache
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
@@ -33,10 +35,15 @@ internal val AsmrJson = Json {
     coerceInputValues = true
 }
 
-fun defaultHttpClient(): HttpClient = HttpClient {
+fun defaultHttpClient(): HttpClient = HttpClient { apiDefaults() }
+
+internal fun HttpClientConfig<*>.apiDefaults() {
     expectSuccess = true
     install(ContentNegotiation) { json(AsmrJson) }
     install(HttpTimeout) { connectTimeoutMillis = 15_000 }
+    // ブラウザで動くサイトと同じく、サーバーの Cache-Control（トラック一覧 4 時間など）に従って同じ要求を繰り返さない。
+    // 一覧・検索は Cache-Control が無いので毎回取りに行く
+    install(HttpCache)
 }
 
 /** Kikoeru 互換 API。baseUrl をミラー（api.asmr-200.com 等）に差し替え可能。 */

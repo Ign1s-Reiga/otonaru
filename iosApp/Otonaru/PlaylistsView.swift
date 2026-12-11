@@ -8,6 +8,7 @@ struct PlaylistsView: View {
     @State private var error: String?
     @State private var showsCreate = false
     @State private var newName = ""
+    @State private var loadedFor: String?
 
     var body: some View {
         let s = app.strings
@@ -63,9 +64,11 @@ struct PlaylistsView: View {
             Button(s.create) { Task { await create() } }
                 .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
         }
-        // 詳細から戻ったときも作品数を取り直す（task は表示のたびに走る）
+        // 読み込むのは初回とログインし直したときだけ（画面に戻るたびには取り直さない。最新にするには引っ張って更新）
         .task(id: app.settings.userName) {
-            if app.settings.userName != nil { await load() }
+            guard let user = app.settings.userName, loadedFor != user else { return }
+            await load()
+            loadedFor = user
         }
     }
 

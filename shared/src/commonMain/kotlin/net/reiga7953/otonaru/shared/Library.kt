@@ -1,6 +1,8 @@
 package net.reiga7953.otonaru.shared
 
+import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,7 +34,8 @@ class Library(rootPath: String, configDir: String) {
     private val root = Path(rootPath)
     private val settingsFile = Path(configDir, SETTINGS_FILE_NAME)
     private val api = AsmrApi()
-    private val downloader = SegmentedDownloader(api.client)
+    // 音声は数百 MB になるので、HTTP キャッシュ付きの API 用クライアントとは分ける（キャッシュがメモリに溜め込まないように）
+    private val downloader = SegmentedDownloader(HttpClient { install(HttpTimeout) { connectTimeoutMillis = 15_000 } })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val fileSlots = Semaphore(MAX_PARALLEL_FILES)
 
@@ -150,11 +153,15 @@ class Library(rootPath: String, configDir: String) {
     fun download(work: Work, tracks: List<Track>) {
         SystemFileSystem.createDirectories(workDir(work))
         writeText(Path(workDir(work), WORK_FILE), AsmrJson.encodeToString(Work.serializer(), work))
-        scope.launch {
-            // 失敗しても詳細画面がオンラインで開ければ足りるので握りつぶす
-            try {
-                writeText(Path(workDir(work), TRACKS_FILE), api.tracksJson(work.id))
-            } catch (_: Exception) {
+        val tracksFile = Path(workDir(work), TRACKS_FILE)
+        if (!SystemFileSystem.exists(tracksFile)) {
+            scope.launch {
+                // 直前に詳細画面で取った応答が HTTP キャッシュにあるので、通常は通信しない。
+                // 失敗しても詳細画面がオンラインで開ければ足りるので握りつぶす
+                try {
+                    writeText(tracksFile, api.tracksJson(work.id))
+                } catch (_: Exception) {
+                }
             }
         }
 

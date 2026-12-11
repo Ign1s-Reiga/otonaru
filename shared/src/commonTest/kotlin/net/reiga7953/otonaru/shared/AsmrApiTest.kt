@@ -49,6 +49,34 @@ class AsmrApiTest {
     }
 }
 
+class HttpCacheTest {
+    @Test
+    fun cacheableResponsesAreNotRequestedAgain() = runTest {
+        var requests = 0
+        val api = AsmrApi(
+            client = HttpClient(MockEngine {
+                requests++
+                when (it.url.encodedPath) {
+                    "/api/tracks/1" -> respond("[]", HttpStatusCode.OK, headersOf(HttpHeaders.CacheControl, "public, max-age=14400"))
+                    else -> respond(
+                        """{"works":[],"pagination":{"currentPage":1,"pageSize":20,"totalCount":0}}""",
+                        HttpStatusCode.OK,
+                        headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            }) { apiDefaults() },
+        )
+
+        api.tracksJson(1)
+        api.tracksJson(1)
+        assertEquals(1, requests) // トラック一覧は 4 時間キャッシュしてよいと言われている
+
+        api.works()
+        api.works()
+        assertEquals(3, requests) // 一覧は Cache-Control が無いので毎回取りに行く
+    }
+}
+
 class PlaylistApiTest {
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val requests = mutableListOf<String>()
