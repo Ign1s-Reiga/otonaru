@@ -68,7 +68,8 @@ struct PlaylistsView: View {
         .task(id: app.settings.userName) {
             guard let user = app.settings.userName, loadedFor != user else { return }
             await load()
-            loadedFor = user
+            // 失敗したときは覚えず、次に開いたときにもう一度読み込む
+            if error == nil { loadedFor = user }
         }
     }
 
