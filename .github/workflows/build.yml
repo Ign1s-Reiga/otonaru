@@ -3,6 +3,7 @@ name: Build
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -73,3 +74,25 @@ jobs:
         with:
           name: otonaru-ios-unsigned
           path: otonaru-unsigned.ipa
+
+  # v* タグの push で、上の成果物をまとめて GitHub Releases に公開する
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, desktop, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          cp dist/otonaru-android/*.apk "out/otonaru-$GITHUB_REF_NAME-android.apk"
+          for os in Windows macOS Linux; do
+            cp "dist/otonaru-desktop-$os/otonaru-desktop.tar" "out/otonaru-$GITHUB_REF_NAME-desktop-$os.tar"
+          done
+          cp dist/otonaru-ios-unsigned/otonaru-unsigned.ipa "out/otonaru-$GITHUB_REF_NAME-ios-unsigned.ipa"
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
