@@ -8,6 +8,7 @@ struct WorkView: View {
     @Environment(PlayerModel.self) private var player
     @State private var tracks: [Track]?
     @State private var showsPlaylists = false
+    @State private var search: SearchQuery?
     @State private var error: String?
 
     var body: some View {
@@ -35,6 +36,7 @@ struct WorkView: View {
                 }
             }
         }
+        .navigationDestination(item: $search) { SearchResultsView(query: $0) }
         .navigationTitle(work.sourceId)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -60,23 +62,38 @@ struct WorkView: View {
                 .clipShape(.rect(cornerRadius: 20))
             Text(work.title)
                 .font(.title3.bold())
-            Text(work.name)
-                .font(.subheadline)
-                .foregroundStyle(Palette.primary)
-            if !work.vas.isEmpty {
-                Text("CV: \(work.vaNames)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            // サークル・CV・タグはサイトの検索構文（$circle:名前$ など）で絞り込む。
+            // List の 1 行に複数のボタンを置くので borderless にして、押したものだけが反応するようにする
+            if !work.name.isEmpty {
+                Button { search = SearchQuery(title: work.name, keyword: "$circle:\(work.name)$") } label: {
+                    Label(work.name, systemImage: "person.2").font(.subheadline)
+                }
+                .buttonStyle(.borderless)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(work.vas, id: \.id) { va in
+                        Button { search = SearchQuery(title: "CV: \(va.name)", keyword: "$va:\(va.name)$") } label: {
+                            Label(va.name, systemImage: "mic").font(.subheadline)
+                        }
+                        .buttonStyle(.borderless)
+                        .padding(.trailing, 8)
+                    }
+                }
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(work.tags, id: \.id) { tag in
-                        Text(tag.label(language: app.settings.language))
-                            .font(.caption)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .foregroundStyle(Palette.onSecondaryContainer)
-                            .background(Palette.secondaryContainer, in: .capsule)
+                        let label = tag.label(language: app.settings.language)
+                        Button { search = SearchQuery(title: "#\(label)", keyword: "$tag:\(tag.name)$") } label: {
+                            Text(label)
+                                .font(.caption)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .foregroundStyle(Palette.onSecondaryContainer)
+                                .background(Palette.secondaryContainer, in: .capsule)
+                        }
+                        .buttonStyle(.borderless)
                     }
                 }
             }
