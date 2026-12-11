@@ -32,9 +32,9 @@ class VlcPlayer : AudioPlayer, AutoCloseable {
         mp.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
             // libvlc のコールバックスレッドから libvlc を呼ぶとデッドロックするので submit で逃がす
             override fun finished(mediaPlayer: MediaPlayer) = mediaPlayer.submit { next() }
-            override fun playing(mediaPlayer: MediaPlayer) = sync()
-            override fun paused(mediaPlayer: MediaPlayer) = sync()
-            override fun stopped(mediaPlayer: MediaPlayer) = sync()
+            override fun playing(mediaPlayer: MediaPlayer) = mediaPlayer.submit { sync() }
+            override fun paused(mediaPlayer: MediaPlayer) = mediaPlayer.submit { sync() }
+            override fun stopped(mediaPlayer: MediaPlayer) = mediaPlayer.submit { sync() }
         })
         scope.launch {
             while (true) {
