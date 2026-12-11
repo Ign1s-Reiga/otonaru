@@ -23,7 +23,11 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -62,7 +66,8 @@ fun WorkScreen(
     player: AudioPlayer,
     state: PlayerState,
     modifier: Modifier = Modifier,
-    onTag: (String) -> Unit,
+    /** タグ・CV・サークルを押したとき。title は画面上部の表示、keyword は検索条件。 */
+    onSearch: (title: String, keyword: String) -> Unit,
 ) {
     var tracks by remember(work.id) { mutableStateOf<List<Track>?>(null) }
     var error by remember(work.id) { mutableStateOf<String?>(null) }
@@ -84,7 +89,7 @@ fun WorkScreen(
     if (showPlaylists) PlaylistPickerDialog(library, work, onDismiss = { showPlaylists = false })
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        item { WorkHeader(work, onTag) }
+        item { WorkHeader(work, onSearch) }
         val list = tracks
         val failure = error
         when {
@@ -160,7 +165,8 @@ fun WorkScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WorkHeader(work: Work, onTag: (String) -> Unit) {
+private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit) {
+    val language = LocalStrings.current.language
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AsyncImage(
             model = work.mainCoverUrl,
@@ -170,13 +176,28 @@ private fun WorkHeader(work: Work, onTag: (String) -> Unit) {
                 .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Text(work.title, style = MaterialTheme.typography.titleLarge)
-        Text(work.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        if (work.vas.isNotEmpty()) {
-            Text("CV: ${work.vaNames}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // サークル・CV・タグはサイトの検索構文（$circle:名前$ など）で絞り込む
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (work.name.isNotBlank()) {
+                AssistChip(
+                    onClick = { onSearch(work.name, "\$circle:${work.name}\$") },
+                    label = { Text(work.name) },
+                    leadingIcon = { Icon(Icons.Filled.Groups, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                )
+            }
+            work.vas.forEach { va ->
+                AssistChip(
+                    onClick = { onSearch("CV: ${va.name}", "\$va:${va.name}\$") },
+                    label = { Text(va.name) },
+                    leadingIcon = { Icon(Icons.Filled.Mic, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                )
+            }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val language = LocalStrings.current.language
-            work.tags.forEach { tag -> SuggestionChip(onClick = { onTag(tag.label(language)) }, label = { Text(tag.label(language)) }) }
+            work.tags.forEach { tag ->
+                val label = tag.label(language)
+                SuggestionChip(onClick = { onSearch("#$label", "\$tag:${tag.name}\$") }, label = { Text(label) })
+            }
         }
     }
 }

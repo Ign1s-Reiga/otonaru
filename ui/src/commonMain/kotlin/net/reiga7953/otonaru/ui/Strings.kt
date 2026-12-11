@@ -78,6 +78,9 @@ class Strings(
     val noPlaylists: String,
     val likedPlaylist: String,
     val markedPlaylist: String,
+    val search: String,
+    val searchWorks: String,
+    val searchHint: String,
 )
 
 val JaStrings = Strings(
@@ -148,6 +151,9 @@ val JaStrings = Strings(
     noPlaylists = "プレイリストはありません",
     likedPlaylist = "お気に入り",
     markedPlaylist = "マーク済み",
+    search = "検索",
+    searchWorks = "作品を検索",
+    searchHint = "タイトル・サークル・声優・タグで探せます",
 )
 
 val EnStrings = Strings(
@@ -218,6 +224,9 @@ val EnStrings = Strings(
     noPlaylists = "No playlists",
     likedPlaylist = "Liked",
     markedPlaylist = "Marked",
+    search = "Search",
+    searchWorks = "Search works",
+    searchHint = "Search by title, circle, voice actor or tag",
 )
 
 val ZhStrings = Strings(
@@ -288,6 +297,9 @@ val ZhStrings = Strings(
     noPlaylists = "没有播放列表",
     likedPlaylist = "我喜欢的",
     markedPlaylist = "我标记的",
+    search = "搜索",
+    searchWorks = "搜索作品",
+    searchHint = "可按标题、社团、声优、标签搜索",
 )
 
 fun stringsFor(language: Language): Strings = when (language) {
