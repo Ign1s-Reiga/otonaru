@@ -64,6 +64,7 @@ class Library(rootPath: String, configDir: String) {
     fun setRewindSeconds(seconds: Int) = updateSettings { it.copy(rewindSeconds = seconds) }
     fun setQuality(quality: StreamQuality) = updateSettings { it.copy(quality = quality) }
     fun setGlobalFilter(filter: String) = updateSettings { it.copy(globalFilter = filter.trim()) }
+    fun setPlaylistCards(cards: Boolean) = updateSettings { it.copy(playlistCards = cards) }
 
     /** 失敗時は理由付きの [LoginException] を投げる。 */
     @Throws(Exception::class)

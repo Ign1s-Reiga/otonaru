@@ -24,6 +24,7 @@ struct Strings {
     let playlists, addToPlaylist, newPlaylist, create, close: String
     let worksCount: (Int32) -> String
     let loginRequired, loginRequiredHint, noPlaylists, likedPlaylist, markedPlaylist: String
+    let listView, cardView: String
 
     static let ja = Strings(
         home: "ホーム", downloads: "ダウンロード", settings: "設定", search: "検索",
@@ -52,7 +53,8 @@ struct Strings {
         worksCount: { "\($0) 作品" },
         loginRequired: "プレイリストを使うにはログインしてください",
         loginRequiredHint: "設定のアカウントからログインできます。プレイリストは asmr.one と同期されます",
-        noPlaylists: "プレイリストはありません", likedPlaylist: "お気に入り", markedPlaylist: "マーク済み"
+        noPlaylists: "プレイリストはありません", likedPlaylist: "お気に入り", markedPlaylist: "マーク済み",
+        listView: "リスト表示", cardView: "カード表示"
     )
 
     static let en = Strings(
@@ -82,7 +84,8 @@ struct Strings {
         worksCount: { $0 == 1 ? "1 work" : "\($0) works" },
         loginRequired: "Log in to use playlists",
         loginRequiredHint: "Log in from Account in Settings. Playlists are synced with asmr.one",
-        noPlaylists: "No playlists", likedPlaylist: "Liked", markedPlaylist: "Marked"
+        noPlaylists: "No playlists", likedPlaylist: "Liked", markedPlaylist: "Marked",
+        listView: "List view", cardView: "Card view"
     )
 
     static let zh = Strings(
@@ -112,7 +115,8 @@ struct Strings {
         worksCount: { "\($0) 部作品" },
         loginRequired: "登录后即可使用播放列表",
         loginRequiredHint: "可在设置的账户中登录。播放列表与 asmr.one 同步",
-        noPlaylists: "没有播放列表", likedPlaylist: "我喜欢的", markedPlaylist: "我标记的"
+        noPlaylists: "没有播放列表", likedPlaylist: "我喜欢的", markedPlaylist: "我标记的",
+        listView: "列表视图", cardView: "卡片视图"
     )
 
     static func of(_ language: Language) -> Strings {
