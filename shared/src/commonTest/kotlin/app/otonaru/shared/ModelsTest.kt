@@ -25,6 +25,18 @@ class ModelsTest {
     }
 }
 
+class WorkJsonTest {
+    @Test
+    fun toleratesNullTagNames() {
+        val json = """{"id":1,"title":"t","name":null,"tags":[{"id":2,"name":"萌え","i18n":{"en-us":{"name":null},"ja-jp":{"name":null}}}]}"""
+
+        val work = AsmrJson.decodeFromString<Work>(json)
+
+        assertEquals("", work.name)
+        assertEquals("萌え", work.tags.single().displayName)
+    }
+}
+
 class SafeNameTest {
     @Test
     fun replacesCharactersInvalidOnWindows() {
