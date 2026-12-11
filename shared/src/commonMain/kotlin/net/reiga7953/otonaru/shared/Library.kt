@@ -30,7 +30,7 @@ class Library(rootPath: String, configDir: String) {
     constructor(rootPath: String) : this(rootPath, rootPath)
 
     private val root = Path(rootPath)
-    private val settingsFile = Path(configDir, SETTINGS_FILE)
+    private val settingsFile = Path(configDir, SETTINGS_FILE_NAME)
     private val api = AsmrApi()
     private val downloader = SegmentedDownloader(api.client)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -195,7 +195,6 @@ class Library(rootPath: String, configDir: String) {
         const val MAX_PARALLEL_FILES = 2
         const val WORK_FILE = "work.json"
         const val TRACKS_FILE = "tracks.json"
-        const val SETTINGS_FILE = "settings.json"
     }
 }
 

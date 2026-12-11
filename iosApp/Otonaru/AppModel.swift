@@ -31,8 +31,11 @@ final class AppModel {
     }
 
     init() {
-        let root = URL.documentsDirectory.appending(path: "Downloads", directoryHint: .isDirectory)
-        library = Library(rootPath: root.path(percentEncoded: false))
+        let downloads = URL.documentsDirectory.appending(path: "Downloads", directoryHint: .isDirectory).path(percentEncoded: false)
+        // 設定（ログイン情報を含む）はアプリ専用の Application Support に置く。1.2.0 まではダウンロード先にあったので移す
+        let config = URL.applicationSupportDirectory.appending(path: "otonaru", directoryHint: .isDirectory).path(percentEncoded: false)
+        SettingsMigrationKt.moveLegacySettings(fromDir: downloads, toDir: config)
+        library = Library(rootPath: downloads, configDir: config)
         settings = library.settings.value as! Settings
         stopWatching = [
             library.watchProgress { [weak self] map in
