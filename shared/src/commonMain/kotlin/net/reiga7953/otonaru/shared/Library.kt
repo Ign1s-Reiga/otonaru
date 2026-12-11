@@ -1,5 +1,7 @@
 package net.reiga7953.otonaru.shared
 
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,23 +50,47 @@ class Library(rootPath: String, configDir: String, baseUrl: String = AsmrApi.DEF
     )
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
+    init {
+        api.token = _settings.value.token
+    }
+
     fun setTheme(theme: ThemeMode) = updateSettings { it.copy(theme = theme) }
+
+    /** 失敗時は [LoginException]（画面に出せる文）を投げる。 */
+    @Throws(Exception::class)
+    suspend fun login(name: String, password: String) {
+        val token = api.login(name.trim(), password)
+        updateSettings { it.copy(userName = name.trim(), token = token) }
+    }
+
+    fun logout() = updateSettings { it.copy(userName = null, token = null) }
+
+    /** 期限切れなどでトークンが拒否されたらログアウトし、匿名でやり直す。 */
+    private suspend fun <T> withAuthRetry(block: suspend () -> T): T = try {
+        block()
+    } catch (e: ClientRequestException) {
+        if (e.response.status != HttpStatusCode.Unauthorized || api.token == null) throw e
+        logout()
+        block()
+    }
 
     private fun updateSettings(change: (Settings) -> Settings) {
         val next = _settings.updateAndGet(change)
+        api.token = next.token
         settingsFile.parent?.let { SystemFileSystem.createDirectories(it) }
         writeText(settingsFile, AsmrJson.encodeToString(Settings.serializer(), next))
     }
 
     @Throws(Exception::class)
-    suspend fun works(page: Int, order: Order, keyword: String?): WorksPage = api.works(page, order, keyword)
+    suspend fun works(page: Int, order: Order, keyword: String?): WorksPage =
+        withAuthRetry { api.works(page, order, keyword) }
 
     /** ネットワーク優先。オフライン時はダウンロード済み作品の保存済みトラック一覧を使う。 */
     @Throws(Exception::class)
     suspend fun tracks(work: Work): List<Track> {
         val cache = Path(workDir(work), TRACKS_FILE)
         val json = try {
-            api.tracksJson(work.id).also { if (SystemFileSystem.exists(workDir(work))) writeText(cache, it) }
+            withAuthRetry { api.tracksJson(work.id) }.also { if (SystemFileSystem.exists(workDir(work))) writeText(cache, it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

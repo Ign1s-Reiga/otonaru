@@ -2,14 +2,24 @@ package net.reiga7953.otonaru.shared
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.appendPathSegments
+import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.concurrent.Volatile
 
 enum class Order(val key: String) {
     NEWEST("create_date"),
@@ -34,6 +44,30 @@ class AsmrApi(
     private val baseUrl: String = DEFAULT_BASE_URL,
     val client: HttpClient = defaultHttpClient(),
 ) {
+    /** ログイン中は API 要求に Bearer トークンを付ける。 */
+    @Volatile
+    var token: String? = null
+
+    private fun HttpRequestBuilder.auth() {
+        token?.let { bearerAuth(it) }
+    }
+
+    /** 成功時はトークンを返す。失敗理由は画面にそのまま出せる文で投げる。 */
+    suspend fun login(name: String, password: String): String = try {
+        client.post(URLBuilder(baseUrl).apply { appendPathSegments("api", "auth", "me") }.buildString()) {
+            contentType(ContentType.Application.Json)
+            setBody(LoginRequest(name, password))
+        }.body<LoginResponse>().token
+    } catch (e: ClientRequestException) {
+        throw LoginException(
+            when (e.response.status) {
+                HttpStatusCode.Unauthorized -> "ユーザー名またはパスワードが違います"
+                HttpStatusCode.UnprocessableEntity -> "ユーザー名とパスワードは 5 文字以上で入力してください"
+                else -> "ログインできませんでした（${e.response.status.value}）"
+            }
+        )
+    }
+
     suspend fun works(page: Int = 1, order: Order = Order.NEWEST, keyword: String? = null): WorksPage {
         val url = URLBuilder(baseUrl).apply {
             if (keyword.isNullOrBlank()) appendPathSegments("api", "works")
@@ -43,17 +77,25 @@ class AsmrApi(
             parameters.append("page", page.toString())
             parameters.append("subtitle", "0")
         }.buildString()
-        return client.get(url).body()
+        return client.get(url) { auth() }.body()
     }
 
     /** オフライン用にそのまま保存できるよう生の JSON を返す。 */
     suspend fun tracksJson(workId: Int): String =
-        client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "tracks", workId.toString()) }.buildString())
+        client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "tracks", workId.toString()) }.buildString()) { auth() }
             .bodyAsText()
 
     companion object {
         const val DEFAULT_BASE_URL = "https://api.asmr.one"
     }
 }
+
+class LoginException(message: String) : Exception(message)
+
+@Serializable
+private class LoginRequest(val name: String, val password: String)
+
+@Serializable
+private class LoginResponse(val token: String)
 
 fun parseTracks(json: String): List<Track> = AsmrJson.decodeFromString<List<TrackNode>>(json).audioTracks()
