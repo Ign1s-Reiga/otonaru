@@ -1,0 +1,179 @@
+import Shared
+import SwiftUI
+
+struct WorkView: View {
+    let work: Work
+
+    @Environment(AppModel.self) private var app
+    @Environment(PlayerModel.self) private var player
+    @State private var tracks: [Track]?
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            Section { header }
+                .listRowBackground(Color.clear)
+
+            Section("トラック") {
+                if let tracks {
+                    ForEach(tracks) { track in
+                        TrackRow(work: work, track: track, isCurrent: player.current?.id == track.id) {
+                            play(track, in: tracks)
+                        }
+                    }
+                } else if let error {
+                    ContentUnavailableView {
+                        Label("読み込めませんでした", systemImage: "wifi.exclamationmark")
+                    } description: {
+                        Text(error)
+                    } actions: {
+                        Button("再試行") { Task { await load() } }
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .navigationTitle(work.sourceId)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("すべて再生", systemImage: "play.fill") {
+                    if let tracks, let first = tracks.first { play(first, in: tracks) }
+                }
+                Button("すべてダウンロード", systemImage: "arrow.down.circle") {
+                    if let tracks { app.library.download(work: work, tracks: tracks) }
+                }
+            }
+        }
+        .task { await load() }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Cover(url: work.mainCoverUrl)
+                .clipShape(.rect(cornerRadius: 20))
+            Text(work.title)
+                .font(.title3.bold())
+            Text(work.name)
+                .font(.subheadline)
+                .foregroundStyle(Palette.primary)
+            if !work.vas.isEmpty {
+                Text("CV: \(work.vaNames)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(work.tags, id: \.id) { tag in
+                        Text(tag.displayName)
+                            .font(.caption)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .foregroundStyle(Palette.onSecondaryContainer)
+                            .background(Palette.secondaryContainer, in: .capsule)
+                    }
+                }
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+    }
+
+    private func load() async {
+        error = nil
+        do {
+            tracks = try await app.library.tracks(work: work)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func play(_ track: Track, in tracks: [Track]) {
+        let items = tracks.compactMap { t -> PlayerModel.Item? in
+            let url = app.library.localPath(work: work, track: t).map { URL(fileURLWithPath: $0) } ?? URL(string: t.streamUrl)
+            return url.map {
+                PlayerModel.Item(id: t.id, title: t.title, artist: work.name, artworkURL: URL(string: work.mainCoverUrl), url: $0)
+            }
+        }
+        player.play(items, at: items.firstIndex { $0.id == track.id } ?? 0)
+    }
+}
+
+private struct TrackRow: View {
+    let work: Work
+    let track: Track
+    let isCurrent: Bool
+    let play: () -> Void
+
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: play) {
+                HStack(spacing: 12) {
+                    Image(systemName: isCurrent ? "waveform" : "play.circle")
+                        .symbolEffect(.variableColor.iterative, isActive: isCurrent)
+                        .foregroundStyle(Palette.primary)
+                        .frame(width: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(track.title).lineLimit(2)
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(isCurrent ? "再生中" : "再生")
+
+            downloadState
+        }
+        .listRowBackground(isCurrent ? Palette.primaryContainer.opacity(0.5) : nil)
+    }
+
+    private var detail: String {
+        [track.folder, Duration.seconds(track.duration).formatted(.time(pattern: .minuteSecond))]
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+    }
+
+    @ViewBuilder private var downloadState: some View {
+        let value = app.progress[track.id]
+        if let value, value >= 0 {
+            ProgressRing(value: Double(value))
+                .frame(width: 22, height: 22)
+                .accessibilityLabel("ダウンロード中 \(Int(value * 100))%")
+        } else if app.library.localPath(work: work, track: track) != nil {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(Palette.primary)
+                .accessibilityLabel("ダウンロード済み")
+        } else {
+            Button(
+                value == nil ? "ダウンロード" : "再試行",
+                systemImage: value == nil ? "arrow.down.circle" : "exclamationmark.arrow.circlepath"
+            ) {
+                app.library.download(work: work, tracks: [track])
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+        }
+    }
+}
+
+private struct ProgressRing: View {
+    let value: Double
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Palette.primary.opacity(0.2), lineWidth: 3)
+            Circle()
+                .trim(from: 0, to: value)
+                .stroke(Palette.primary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .animation(.default, value: value)
+    }
+}
