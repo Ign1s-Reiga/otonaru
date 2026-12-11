@@ -11,6 +11,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -19,6 +20,7 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
@@ -100,6 +102,29 @@ class AsmrApi(
     suspend fun playlists(page: Int): PlaylistsPage =
         client.get(url("get-playlists", "page" to page, "pageSize" to PLAYLIST_PAGE_SIZE, "filterBy" to "all")) { auth() }.body()
 
+    /** ログイン中は自分の評価・感想・視聴進捗も入る。 */
+    suspend fun work(id: Int): Work =
+        client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "workInfo", id.toString()) }.buildString()) { auth() }.body()
+
+    /** 視聴進捗が [progress] の作品を、付けた（更新した）のが新しい順に。 */
+    suspend fun progressWorks(progress: String, page: Int): WorksPage =
+        client.get(URLBuilder(baseUrl).apply {
+            appendPathSegments("api", "review")
+            parameters.append("order", "updated_at")
+            parameters.append("sort", "desc")
+            parameters.append("page", page.toString())
+            parameters.append("filter", progress)
+        }.buildString()) { auth() }.body()
+
+    /** サイトと同じく、評価・感想・進捗をまとめて送る（PUT /api/review）。 */
+    suspend fun putReview(workId: Int, rating: Int?, reviewText: String?, progress: String?) {
+        client.put(URLBuilder(baseUrl).apply { appendPathSegments("api", "review") }.buildString()) {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(ReviewRequest(workId, rating, reviewText, progress))
+        }
+    }
+
     suspend fun playlistWorks(id: String, page: Int): WorksPage =
         client.get(url("get-playlist-works", "id" to id, "page" to page, "pageSize" to WORKS_PAGE_SIZE)) { auth() }.body()
 
@@ -161,5 +186,13 @@ private class CreatePlaylistRequest(
 
 @Serializable
 private class PlaylistWorksRequest(val id: String, val works: List<Int>)
+
+@Serializable
+private class ReviewRequest(
+    @SerialName("work_id") val workId: Int,
+    val rating: Int?,
+    @SerialName("review_text") val reviewText: String?,
+    val progress: String?,
+)
 
 fun parseTracks(json: String): List<Track> = AsmrJson.decodeFromString<List<TrackNode>>(json).audioTracks()

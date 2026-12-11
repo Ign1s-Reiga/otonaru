@@ -99,6 +99,43 @@ class HttpCacheTest {
     }
 }
 
+class ReviewApiTest {
+    private val json = headersOf(HttpHeaders.ContentType, "application/json")
+    private val requests = mutableListOf<String>()
+
+    private val api = AsmrApi(
+        client = HttpClient(MockEngine { req ->
+            requests += "${req.method.value} ${req.url.encodedPath}?${req.url.encodedQuery} ${(req.body as? io.ktor.http.content.TextContent)?.text.orEmpty()}"
+            when (req.url.encodedPath) {
+                "/api/review" -> respond(
+                    """{"works":[{"id":7,"title":"t","progress":"listening","userRating":4,"review_text":null}],"pagination":{"currentPage":1,"pageSize":12,"totalCount":1}}""",
+                    HttpStatusCode.OK, json,
+                )
+                else -> respond("{}", HttpStatusCode.OK, json)
+            }
+        }) {
+            expectSuccess = true
+            install(ContentNegotiation) { json(AsmrJson) }
+        },
+    ).apply { token = "t" }
+
+    @Test
+    fun listsWorksByProgress() = runTest {
+        val work = api.progressWorks("listening", 2).works.single()
+
+        assertEquals(ListenProgress.LISTENING, work.listenProgress)
+        assertEquals(4, work.userRating)
+        assertEquals("GET /api/review?order=updated_at&sort=desc&page=2&filter=listening ", requests.single())
+    }
+
+    @Test
+    fun putSendsRatingAndTextAlongWithProgress() = runTest {
+        api.putReview(7, rating = 4, reviewText = null, progress = "replay")
+
+        assertEquals("""PUT /api/review? {"work_id":7,"rating":4,"review_text":null,"progress":"replay"}""", requests.single())
+    }
+}
+
 class PlaylistApiTest {
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val requests = mutableListOf<String>()

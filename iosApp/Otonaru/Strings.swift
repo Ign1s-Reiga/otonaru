@@ -28,6 +28,7 @@ struct Strings {
     let workDetails, workNumber, circle, voiceActors, releaseDate, addedDate, durationLabel, priceLabel, sales, ratingLabel, reviewCount, ageRating, ageGeneral, ageR15, ageAdult, subtitles, otherLanguages, openDlsite: String
     let subtitleLabel, yes, no: String
     let parentFolder: String
+    let progress, history, progressMarked, progressListening, progressListened, progressReplay, progressPostponed: String
 
     static let ja = Strings(
         home: "ホーム", downloads: "ダウンロード", settings: "設定", search: "検索",
@@ -60,7 +61,8 @@ struct Strings {
         listView: "リスト表示", cardView: "カード表示",
         workDetails: "作品詳細", workNumber: "作品番号", circle: "サークル", voiceActors: "声優", releaseDate: "発売日", addedDate: "登録日", durationLabel: "再生時間", priceLabel: "価格", sales: "販売数", ratingLabel: "評価", reviewCount: "コメント数", ageRating: "年齢指定", ageGeneral: "全年齢", ageR15: "R-15", ageAdult: "R-18", subtitles: "字幕あり", otherLanguages: "他の言語版", openDlsite: "DLsite で見る",
         subtitleLabel: "字幕", yes: "あり", no: "なし",
-        parentFolder: "上のフォルダーへ"
+        parentFolder: "上のフォルダーへ",
+        progress: "視聴進捗", history: "履歴", progressMarked: "聴きたい", progressListening: "視聴中", progressListened: "視聴済み", progressReplay: "もう一度", progressPostponed: "後で聴く"
     )
 
     static let en = Strings(
@@ -94,7 +96,8 @@ struct Strings {
         listView: "List view", cardView: "Card view",
         workDetails: "Work details", workNumber: "Work ID", circle: "Circle", voiceActors: "Voice actors", releaseDate: "Release date", addedDate: "Added", durationLabel: "Duration", priceLabel: "Price", sales: "Sales", ratingLabel: "Rating", reviewCount: "Comments", ageRating: "Age rating", ageGeneral: "All ages", ageR15: "R-15", ageAdult: "R-18", subtitles: "Subtitles", otherLanguages: "Other languages", openDlsite: "Open on DLsite",
         subtitleLabel: "Subtitles", yes: "Yes", no: "No",
-        parentFolder: "Up one folder"
+        parentFolder: "Up one folder",
+        progress: "Progress", history: "History", progressMarked: "Want to listen", progressListening: "Listening", progressListened: "Listened", progressReplay: "Replay", progressPostponed: "Postponed"
     )
 
     static let zh = Strings(
@@ -128,7 +131,8 @@ struct Strings {
         listView: "列表视图", cardView: "卡片视图",
         workDetails: "作品详情", workNumber: "作品编号", circle: "社团", voiceActors: "声优", releaseDate: "发售日", addedDate: "收录日", durationLabel: "时长", priceLabel: "价格", sales: "售出", ratingLabel: "评分", reviewCount: "评论数", ageRating: "年龄分级", ageGeneral: "全年龄", ageR15: "R-15", ageAdult: "R-18", subtitles: "带字幕", otherLanguages: "其他语言版本", openDlsite: "在 DLsite 查看",
         subtitleLabel: "字幕", yes: "有", no: "无",
-        parentFolder: "返回上一级"
+        parentFolder: "返回上一级",
+        progress: "收听进度", history: "历史", progressMarked: "想听", progressListening: "在听", progressListened: "听过", progressReplay: "重听", progressPostponed: "搁置"
     )
 
     static func of(_ language: Language) -> Strings {
@@ -144,6 +148,16 @@ struct Strings {
         case .popular: popular
         case .rating: topRated
         default: newest
+        }
+    }
+
+    func label(_ progress: ListenProgress) -> String {
+        switch progress {
+        case .marked: progressMarked
+        case .listening: progressListening
+        case .listened: progressListened
+        case .replay: progressReplay
+        default: progressPostponed
         }
     }
 

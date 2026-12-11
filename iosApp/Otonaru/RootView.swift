@@ -61,12 +61,13 @@ struct RootView: View {
 }
 
 private enum Section: CaseIterable, Hashable {
-    case home, playlists, downloads, settings
+    case home, playlists, history, downloads, settings
 
     var symbol: String {
         switch self {
         case .home: "house"
         case .playlists: "music.note.list"
+        case .history: "clock.arrow.circlepath"
         case .downloads: "arrow.down.circle"
         case .settings: "gearshape"
         }
@@ -76,6 +77,7 @@ private enum Section: CaseIterable, Hashable {
         switch self {
         case .home: s.home
         case .playlists: s.playlists
+        case .history: s.history
         case .downloads: s.downloads
         case .settings: s.settings
         }
@@ -85,6 +87,7 @@ private enum Section: CaseIterable, Hashable {
         switch self {
         case .home: BrowseView()
         case .playlists: PlaylistsView()
+        case .history: HistoryView()
         case .downloads: DownloadsView()
         case .settings: SettingsView()
         }
