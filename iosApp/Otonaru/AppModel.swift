@@ -1,6 +1,6 @@
-import Foundation
 import Observation
 import Shared
+import SwiftUI
 
 extension Work: @retroactive Identifiable {}
 extension Track: @retroactive Identifiable {}
@@ -24,15 +24,29 @@ final class AppModel {
     let library: Library
     /// ダウンロード中のトラック id → 0...1（失敗は -1）
     private(set) var progress: [String: Float] = [:]
-    @ObservationIgnored private var stopWatching: (() -> Void)?
+    private(set) var settings: Settings
+    @ObservationIgnored private var stopWatching: [() -> Void] = []
+
+    /// nil はシステムに従う
+    var colorScheme: ColorScheme? {
+        switch settings.theme {
+        case .light: .light
+        case .dark: .dark
+        default: nil
+        }
+    }
 
     init() {
         let root = URL.documentsDirectory.appending(path: "Downloads", directoryHint: .isDirectory)
         library = Library(rootPath: root.path(percentEncoded: false))
-        stopWatching = library.watchProgress { [weak self] map in
-            MainActor.assumeIsolated {
-                self?.progress = map.mapValues(\.floatValue)
-            }
-        }
+        settings = library.settings.value as! Settings
+        stopWatching = [
+            library.watchProgress { [weak self] map in
+                MainActor.assumeIsolated { self?.progress = map.mapValues(\.floatValue) }
+            },
+            library.watchSettings { [weak self] settings in
+                MainActor.assumeIsolated { self?.settings = settings }
+            },
+        ]
     }
 }

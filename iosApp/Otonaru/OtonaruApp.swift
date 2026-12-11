@@ -11,6 +11,7 @@ struct OtonaruApp: App {
                 .environment(app)
                 .environment(player)
                 .tint(Palette.primary)
+                .preferredColorScheme(app.colorScheme)
         }
     }
 }
