@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -90,85 +91,91 @@ fun WorkScreen(
     val s = LocalStrings.current
     if (showPlaylists) PlaylistPickerDialog(library, work, onDismiss = { showPlaylists = false })
 
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        item { WorkHeader(work, onSearch) }
-        val list = tracks
-        val failure = error
-        when {
-            list != null -> {
-                fun play(index: Int) = player.play(
-                    list.map { QueueItem(it.id, it.title, work.name, work.mainCoverUrl, library.playbackUri(work, it)) },
-                    index,
-                )
-                item {
-                    FlowRow(
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(onClick = { play(0) }, enabled = list.isNotEmpty()) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                            Text(s.play)
-                        }
-                        OutlinedButton(onClick = { library.download(work, list) }, enabled = list.isNotEmpty()) {
-                            Icon(Icons.Filled.Download, contentDescription = null)
-                            Text(s.downloadAll)
-                        }
-                        if (settings.userName != null) {
-                            OutlinedButton(onClick = { showPlaylists = true }) {
-                                Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
-                                Text(s.addToPlaylist)
-                            }
-                        }
+    val list = tracks
+    fun play(index: Int) = list?.let { queue ->
+        player.play(queue.map { QueueItem(it.id, it.title, work.name, work.mainCoverUrl, library.playbackUri(work, it)) }, index)
+    }
+    // トラック一覧が届いたら出すボタン。幅が広いときはヘッダーの中（タグの下）、狭いときはヘッダーの下に置く
+    val actions: (@Composable () -> Unit)? = if (list == null) null else {
+        {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { play(0) }, enabled = list.isNotEmpty()) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Text(s.play)
+                }
+                OutlinedButton(onClick = { library.download(work, list) }, enabled = list.isNotEmpty()) {
+                    Icon(Icons.Filled.Download, contentDescription = null)
+                    Text(s.downloadAll)
+                }
+                if (settings.userName != null) {
+                    OutlinedButton(onClick = { showPlaylists = true }) {
+                        Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
+                        Text(s.addToPlaylist)
                     }
                 }
-                itemsIndexed(list, key = { _, t -> t.id }) { index, track ->
-                    val playing = state.item?.id == track.id
-                    ListItem(
-                        headlineContent = { Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = {
-                            Text(
-                                listOf(track.folder, formatTime((track.duration * 1000).toLong())).filter { it.isNotEmpty() }.joinToString(" · "),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        leadingContent = {
-                            Icon(
-                                if (playing) Icons.Filled.GraphicEq else Icons.Filled.PlayArrow,
-                                contentDescription = if (playing) s.nowPlaying else null,
-                                tint = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        trailingContent = {
-                            DownloadState(
-                                value = progress[track.id],
-                                downloaded = library.localPath(work, track) != null,
-                                onDownload = { library.download(work, listOf(track)) },
-                            )
-                        },
-                        colors = if (playing) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
-                        modifier = Modifier.clickable { play(index) },
-                    )
-                }
             }
-            failure != null -> item {
-                Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(failure, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = { attempt++ }) { Text(s.retry) }
+        }
+    }
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val wide = maxWidth >= WIDE_WIDTH
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            item { WorkHeader(work, onSearch, wide, actions) }
+            val failure = error
+            when {
+                list != null -> {
+                    if (!wide && actions != null) item { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { actions() } }
+                    itemsIndexed(list, key = { _, t -> t.id }) { index, track ->
+                        val playing = state.item?.id == track.id
+                        ListItem(
+                            headlineContent = { Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            supportingContent = {
+                                Text(
+                                    listOf(track.folder, formatTime((track.duration * 1000).toLong())).filter { it.isNotEmpty() }.joinToString(" · "),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            leadingContent = {
+                                Icon(
+                                    if (playing) Icons.Filled.GraphicEq else Icons.Filled.PlayArrow,
+                                    contentDescription = if (playing) s.nowPlaying else null,
+                                    tint = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            trailingContent = {
+                                DownloadState(
+                                    value = progress[track.id],
+                                    downloaded = library.localPath(work, track) != null,
+                                    onDownload = { library.download(work, listOf(track)) },
+                                )
+                            },
+                            colors = if (playing) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
+                            modifier = Modifier.clickable { play(index) },
+                        )
+                    }
                 }
-            }
-            else -> item {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                failure != null -> item {
+                    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(failure, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { attempt++ }) { Text(s.retry) }
+                    }
+                }
+                else -> item {
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
             }
         }
     }
 }
 
-/** 幅が広い（デスクトップ・タブレット）ときは、タイトル・詳細・タグをサムネイルの右に並べる。 */
+/** これ以上の幅（デスクトップ・タブレット）では、タイトル・詳細・タグ・ボタンをサムネイルの右に並べる。 */
+private val WIDE_WIDTH = 720.dp
+private val WIDE_COVER_WIDTH = 360.dp
+
 @Composable
-private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit) {
-    BoxWithConstraints(Modifier.padding(16.dp)) {
+private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit, wide: Boolean, actions: (@Composable () -> Unit)?) {
+    Box(Modifier.padding(16.dp)) {
         val cover = @Composable { modifier: Modifier ->
             AsyncImage(
                 model = work.mainCoverUrl,
@@ -178,10 +185,17 @@ private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit) {
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
         }
-        if (maxWidth >= 720.dp) {
+        if (wide) {
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                cover(Modifier.width(360.dp))
-                WorkInfo(work, onSearch, Modifier.weight(1f))
+                cover(Modifier.width(WIDE_COVER_WIDTH))
+                // ボタンの下端をカバー（4:3）の下端にそろえる。情報が多くカバーより高いときは、タグのすぐ下に続ける
+                Column(
+                    Modifier.weight(1f).heightIn(min = WIDE_COVER_WIDTH * 3 / 4),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    WorkInfo(work, onSearch)
+                    if (actions != null) Box(Modifier.padding(top = 16.dp)) { actions() }
+                }
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
