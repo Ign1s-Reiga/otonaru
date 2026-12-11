@@ -2,6 +2,7 @@ package net.reiga7953.otonaru.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import net.reiga7953.otonaru.shared.Language
+import net.reiga7953.otonaru.shared.ListenProgress
 import net.reiga7953.otonaru.shared.LoginError
 import net.reiga7953.otonaru.shared.LoginException
 import net.reiga7953.otonaru.shared.Order
@@ -105,6 +106,13 @@ class Strings(
     val yes: String,
     val no: String,
     val parentFolder: String,
+    val progress: String,
+    val history: String,
+    val progressMarked: String,
+    val progressListening: String,
+    val progressListened: String,
+    val progressReplay: String,
+    val progressPostponed: String,
 )
 
 val JaStrings = Strings(
@@ -202,6 +210,13 @@ val JaStrings = Strings(
     yes = "あり",
     no = "なし",
     parentFolder = "上のフォルダーへ",
+    progress = "視聴進捗",
+    history = "履歴",
+    progressMarked = "聴きたい",
+    progressListening = "視聴中",
+    progressListened = "視聴済み",
+    progressReplay = "もう一度",
+    progressPostponed = "後で聴く",
 )
 
 val EnStrings = Strings(
@@ -299,6 +314,13 @@ val EnStrings = Strings(
     yes = "Yes",
     no = "No",
     parentFolder = "Up one folder",
+    progress = "Progress",
+    history = "History",
+    progressMarked = "Want to listen",
+    progressListening = "Listening",
+    progressListened = "Listened",
+    progressReplay = "Replay",
+    progressPostponed = "Postponed",
 )
 
 val ZhStrings = Strings(
@@ -396,6 +418,13 @@ val ZhStrings = Strings(
     yes = "有",
     no = "无",
     parentFolder = "返回上一级",
+    progress = "收听进度",
+    history = "历史",
+    progressMarked = "想听",
+    progressListening = "在听",
+    progressListened = "听过",
+    progressReplay = "重听",
+    progressPostponed = "搁置",
 )
 
 fun stringsFor(language: Language): Strings = when (language) {
@@ -410,6 +439,14 @@ fun Strings.label(order: Order): String = when (order) {
     Order.NEWEST -> newest
     Order.POPULAR -> popular
     Order.RATING -> topRated
+}
+
+fun Strings.label(progress: ListenProgress): String = when (progress) {
+    ListenProgress.MARKED -> progressMarked
+    ListenProgress.LISTENING -> progressListening
+    ListenProgress.LISTENED -> progressListened
+    ListenProgress.REPLAY -> progressReplay
+    ListenProgress.POSTPONED -> progressPostponed
 }
 
 fun Strings.label(theme: ThemeMode): String = when (theme) {

@@ -293,7 +293,7 @@ private fun CreatePlaylistDialog(library: Library, onCreated: () -> Unit, onDism
 }
 
 @Composable
-private fun Message(title: String, detail: String, modifier: Modifier) {
+internal fun Message(title: String, detail: String, modifier: Modifier) {
     Column(
         modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),

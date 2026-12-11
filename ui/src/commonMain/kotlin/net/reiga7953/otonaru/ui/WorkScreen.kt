@@ -34,6 +34,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -46,6 +48,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -62,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,11 +75,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.reiga7953.otonaru.shared.Library
+import net.reiga7953.otonaru.shared.ListenProgress
 import net.reiga7953.otonaru.shared.Track
 import net.reiga7953.otonaru.shared.Work
 import net.reiga7953.otonaru.shared.folder
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
 fun WorkScreen(
@@ -105,6 +112,33 @@ fun WorkScreen(
     val s = LocalStrings.current
     if (showPlaylists) PlaylistPickerDialog(library, work, onDismiss = { showPlaylists = false })
 
+    // 視聴進捗（ログイン中だけ）。サイトと同じく作品情報を取り直して、今の進捗と評価・感想を得る
+    val scope = rememberCoroutineScope()
+    var review by remember(work.id) { mutableStateOf<Work?>(null) }
+    LaunchedEffect(work.id, settings.userName) {
+        review = null
+        if (settings.userName == null) return@LaunchedEffect
+        try {
+            review = library.review(work)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 読めなければ進捗ボタンを押せないままにする（作品ページ自体は使える）
+        }
+    }
+    fun setProgress(progress: ListenProgress) {
+        val current = review ?: return
+        scope.launch {
+            try {
+                review = library.setProgress(current, progress)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 付けられなければボタンの表示を変えない
+            }
+        }
+    }
+
     val list = tracks
     // 作品のフォルダー階層をたどる。戻る操作は、作品を閉じる前にまず上のフォルダーへ
     var path by remember(work.id) { mutableStateOf("") }
@@ -129,6 +163,22 @@ fun WorkScreen(
                     OutlinedButton(onClick = { showPlaylists = true }) {
                         Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
                         Text(s.addToPlaylist)
+                    }
+                    Box {
+                        var open by remember { mutableStateOf(false) }
+                        OutlinedButton(onClick = { open = true }, enabled = review != null) {
+                            Icon(Icons.Filled.Headphones, contentDescription = null)
+                            Text(review?.listenProgress?.let { s.label(it) } ?: s.progress)
+                        }
+                        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                            ListenProgress.entries.forEach { progress ->
+                                DropdownMenuItem(
+                                    text = { Text(s.label(progress)) },
+                                    onClick = { open = false; setProgress(progress) },
+                                    leadingIcon = { if (review?.listenProgress == progress) Icon(Icons.Filled.Check, contentDescription = null) },
+                                )
+                            }
+                        }
                     }
                 }
             }

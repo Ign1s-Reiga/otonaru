@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -110,7 +111,7 @@ private fun AppContent(library: Library, player: AudioPlayer) {
                     },
                 )
             } else {
-                TopAppBar(title = { Text(listOf("otonaru", s.search, s.playlists, s.downloads, s.settings)[tab]) })
+                TopAppBar(title = { Text(listOf("otonaru", s.search, s.playlists, s.history, s.downloads, s.settings)[tab]) })
             }
         },
         bottomBar = {
@@ -121,6 +122,7 @@ private fun AppContent(library: Library, player: AudioPlayer) {
                         Icons.Filled.Home to s.home,
                         Icons.Filled.Search to s.search,
                         Icons.AutoMirrored.Filled.QueueMusic to s.playlists,
+                        Icons.Filled.History to s.history,
                         Icons.Filled.Download to s.downloads,
                         Icons.Filled.Settings to s.settings,
                     ).forEachIndexed { index, (icon, label) ->
@@ -144,7 +146,8 @@ private fun AppContent(library: Library, player: AudioPlayer) {
                 0 -> BrowseScreen(browse, onOpen = ::openWork, modifier)
                 1 -> SearchScreen(search, onOpen = ::openWork, modifier)
                 2 -> PlaylistsScreen(library, onOpen = ::openPlaylist, modifier)
-                3 -> DownloadsScreen(library, onOpen = ::openWork, modifier)
+                3 -> HistoryScreen(library, onOpen = ::openWork, modifier)
+                4 -> DownloadsScreen(library, onOpen = ::openWork, modifier)
                 else -> SettingsScreen(library, modifier)
             }
         }

@@ -91,6 +91,24 @@ class Library(rootPath: String, configDir: String) {
         writeText(settingsFile, AsmrJson.encodeToString(Settings.serializer(), next))
     }
 
+    /** 視聴進捗が [progress] の作品（要ログイン）。 */
+    @Throws(Exception::class)
+    suspend fun progressWorks(progress: ListenProgress, page: Int): WorksPage = withAuthRetry { api.progressWorks(progress.key, page) }
+
+    /** 作品に付けた自分の評価・感想・視聴進捗を、作品情報ごと取り直す（要ログイン）。 */
+    @Throws(Exception::class)
+    suspend fun review(work: Work): Work = withAuthRetry { api.work(work.id) }
+
+    /**
+     * 視聴進捗を付ける。サイトと同じく評価と感想も一緒に送るので、[review] で読んだ値をそのまま送り直す。
+     * 付け直した作品情報（進捗を入れたもの）を返す。
+     */
+    @Throws(Exception::class)
+    suspend fun setProgress(review: Work, progress: ListenProgress): Work {
+        api.putReview(review.id, review.userRating, review.reviewText, progress.key)
+        return review.copy(progress = progress.key)
+    }
+
     @Throws(Exception::class)
     suspend fun works(page: Int, order: Order, keyword: String?): WorksPage =
         withAuthRetry { api.works(page, order, searchKeyword(settings.value.globalFilter, keyword)) }

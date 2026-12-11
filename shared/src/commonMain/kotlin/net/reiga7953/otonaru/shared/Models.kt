@@ -40,7 +40,13 @@ data class Work(
     @SerialName("create_date") val createDate: String = "",
     /** asmr.one にある、同じ作品の別の言語版 */
     @SerialName("other_language_editions_in_db") val otherEditions: List<LanguageEdition> = emptyList(),
+    /** 以下はログイン中だけ入る、自分の評価・感想・視聴進捗（[ListenProgress.key]）。 */
+    val userRating: Int? = null,
+    @SerialName("review_text") val reviewText: String? = null,
+    val progress: String? = null,
 ) {
+    val listenProgress: ListenProgress? get() = ListenProgress.entries.find { it.key == progress }
+
     val vaNames: String get() = vas.joinToString(" / ") { it.name }
 
     /** 開いてよい DLsite の作品ページ。サーバーの返す URL をそのまま開かず、https の dlsite.com だけに絞る。 */
@@ -48,6 +54,19 @@ data class Work(
 }
 
 private val DLSITE_URL = Regex("""https://([a-z0-9-]+\.)*dlsite\.com/\S*""")
+
+/** asmr.one の「視聴進捗」。サイトの作品ページで付けられ、お気に入りページの進捗タブで一覧できる。 */
+enum class ListenProgress(val key: String) {
+    MARKED("marked"),
+    LISTENING("listening"),
+    LISTENED("listened"),
+    REPLAY("replay"),
+    POSTPONED("postponed");
+
+    companion object {
+        val all: List<ListenProgress> = entries
+    }
+}
 
 /** 星 [point] を付けた人数と割合（%）。 */
 @Serializable
