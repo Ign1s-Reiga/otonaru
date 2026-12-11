@@ -22,10 +22,25 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // 更新インストールできるよう、リリースは Secrets の固定鍵（PKCS12、alias: otonaru）で署名する。
+    // 鍵の無い環境（ローカル・フォーク）ではデバッグ鍵で代用する
+    val keystore = providers.environmentVariable("ANDROID_KEYSTORE").orNull
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").get()
+                keyAlias = "otonaru"
+                keyPassword = storePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs["debug"]
+            // shortcut: R8 で縮小した APK を実機検証していないので無効。サイズが問題になったら有効化して実機で確認する
+            isMinifyEnabled = false
         }
     }
 }
