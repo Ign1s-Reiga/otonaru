@@ -13,7 +13,8 @@ case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*)
     dest=appResources/windows-x64/vlc
     curl -fsSL -o "$tmp/vlc.zip" "$BASE/win64/vlc-$VLC_VERSION-win64.zip"
-    unzip -q "$tmp/vlc.zip" -d "$tmp"
+    # Git for Windows に unzip が無い環境（GitHub Actions など）では 7-Zip で展開する
+    if command -v unzip >/dev/null; then unzip -q "$tmp/vlc.zip" -d "$tmp"; else 7z x -y -o"$tmp" "$tmp/vlc.zip" >/dev/null; fi
     src="$tmp/vlc-$VLC_VERSION"
     rm -rf "$dest" && mkdir -p "$dest"
     cp "$src/libvlc.dll" "$src/libvlccore.dll" "$src/COPYING.txt" "$dest/"
