@@ -17,6 +17,22 @@ class LibraryTest {
     }
 
     @Test
+    fun legacySettingsMoveToTheNewDirectoryWithoutOverwriting() {
+        val base = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString()
+        val old = "$base/old"
+        val new = "$base/new"
+        Library(old).setTheme(ThemeMode.DARK)
+
+        moveLegacySettings(old, new)
+        assertEquals(ThemeMode.DARK, Library(new, new).settings.value.theme)
+        assertEquals(ThemeMode.SYSTEM, Library(old).settings.value.theme) // 移動済み
+
+        Library(old).setTheme(ThemeMode.LIGHT)
+        moveLegacySettings(old, new)
+        assertEquals(ThemeMode.DARK, Library(new, new).settings.value.theme) // 既存は上書きしない
+    }
+
+    @Test
     fun globalFilterIsPrependedToTheSearchKeyword() {
         assertEquals(null, searchKeyword("", null))
         assertEquals("\$-tag:a\$", searchKeyword("\$-tag:a\$", null))
