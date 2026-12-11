@@ -20,7 +20,8 @@ class MainActivity : ComponentActivity() {
         player = AndroidPlayer(this)
         val library = (application as OtonaruApplication).library
         setContent { OtonaruApp(library, player) }
-        // アプリ内でテーマを固定したときもステータスバー・ナビゲーションバーの文字色を合わせる
+        // アプリ内でテーマを固定したときもステータスバーの文字色を合わせる。
+        // ナビゲーションバーは既定のままにする（透明にすると Android 8.0 の 3 ボタンが背景に埋もれる）
         lifecycleScope.launch {
             library.settings.collect {
                 val style = when (it.theme) {
@@ -28,7 +29,7 @@ class MainActivity : ComponentActivity() {
                     ThemeMode.LIGHT -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                     ThemeMode.DARK -> SystemBarStyle.dark(Color.TRANSPARENT)
                 }
-                enableEdgeToEdge(style, style)
+                enableEdgeToEdge(statusBarStyle = style)
             }
         }
     }
