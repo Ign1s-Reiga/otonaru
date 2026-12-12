@@ -1,7 +1,6 @@
 package net.reiga7953.otonaru.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Translate
@@ -33,8 +32,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Download
@@ -48,7 +47,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -80,7 +78,6 @@ import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.shared.ListenProgress
 import net.reiga7953.otonaru.shared.Track
 import net.reiga7953.otonaru.shared.Work
-import net.reiga7953.otonaru.shared.crumbs
 import net.reiga7953.otonaru.shared.folder
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
@@ -216,17 +213,14 @@ fun WorkScreen(
             when {
                 list != null && folder != null -> {
                     if (!wide && actions != null) item { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { actions() } }
-                    item(key = "crumbs") {
-                        // 見出しの横に今いるフォルダーまでの道筋を出し、押した階層へ戻る。長いときは右端（今いる階層）を見せる
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = ButtonDefaults.MinHeight).horizontalScroll(rememberScrollState(), reverseScrolling = true).padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Crumb(s.tracks, current = path.isEmpty()) { path = "" }
-                            crumbs(path).forEach { crumb ->
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Crumb(crumb.substringAfterLast('/'), current = crumb == path) { path = crumb }
-                            }
+                    folder.parent?.let { parent ->
+                        item(key = "..") {
+                            ListItem(
+                                headlineContent = { Text(s.parentFolder) },
+                                supportingContent = { Text(folder.path, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                leadingContent = { Icon(Icons.Filled.ArrowUpward, contentDescription = null) },
+                                modifier = Modifier.clickable { path = parent },
+                            )
                         }
                     }
                     items(folder.folders, key = { "folder:$it" }) { name ->
@@ -442,13 +436,6 @@ private fun DetailRow(label: String, value: String) {
         Text(label, Modifier.width(96.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
-}
-
-@Composable
-private fun Crumb(title: String, current: Boolean, onClick: () -> Unit) {
-    val style = MaterialTheme.typography.titleSmall
-    if (current) Text(title, Modifier.padding(ButtonDefaults.TextButtonContentPadding), style = style, maxLines = 1)
-    else TextButton(onClick = onClick) { Text(title, style = style, maxLines = 1) }
 }
 
 @Composable

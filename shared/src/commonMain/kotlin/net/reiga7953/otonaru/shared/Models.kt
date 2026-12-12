@@ -125,10 +125,6 @@ data class Folder(val path: String, val folders: List<String>, val tracks: List<
     fun child(name: String): String = if (path.isEmpty()) name else "$path/$name"
 }
 
-/** パンくずリスト用に、[path] までの各階層のパスを上から並べる（一番上の "" は含まない）。 */
-fun crumbs(path: String): List<String> =
-    if (path.isEmpty()) emptyList() else path.split('/').runningReduce { parent, name -> "$parent/$name" }
-
 /** 作品のトラックのうち、[path] のフォルダーの中身（直下のフォルダー名と音声）。 */
 fun List<Track>.folder(path: String): Folder {
     val prefix = if (path.isEmpty()) "" else "$path/"

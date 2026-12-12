@@ -24,10 +24,22 @@ struct WorkView: View {
             Section { header }
                 .listRowBackground(Color.clear)
 
-            Section {
+            Section(app.strings.tracks) {
                 if let tracks {
                     // 作品のフォルダー階層をたどる
                     let folder = ModelsKt.folder(tracks, path: path)
+                    if let parent = folder.parent {
+                        Button { path = parent } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(app.strings.parentFolder)
+                                    Text(folder.path).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                            } icon: {
+                                Image(systemName: "arrow.up")
+                            }
+                        }
+                    }
                     ForEach(folder.folders, id: \.self) { name in
                         Button { path = folder.child(name: name) } label: {
                             Label(name, systemImage: "folder.fill")
@@ -49,20 +61,6 @@ struct WorkView: View {
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
-            } header: {
-                // 見出しの横に今いるフォルダーまでの道筋を出し、押した階層へ戻る。長いときは右端（今いる階層）を見せる
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
-                        crumb(app.strings.tracks, to: "")
-                        ForEach(ModelsKt.crumbs(path: path), id: \.self) { crumb in
-                            Image(systemName: "chevron.right").imageScale(.small)
-                            self.crumb(crumb.components(separatedBy: "/").last ?? crumb, to: crumb)
-                        }
-                    }
-                }
-                .defaultScrollAnchor(.trailing)
-                .defaultScrollAnchor(.trailing, for: .sizeChanges) // 階層を進んで長くなっても今いる階層を見せる
-                .textCase(nil)
             }
         }
         .navigationDestination(item: $search) { SearchResultsView(query: $0) }
@@ -239,14 +237,6 @@ struct WorkView: View {
             tracks = try await app.library.tracks(work: work)
         } catch {
             self.error = error.localizedDescription
-        }
-    }
-
-    @ViewBuilder private func crumb(_ title: String, to target: String) -> some View {
-        if target == path {
-            Text(title).foregroundStyle(.primary)
-        } else {
-            Button(title) { path = target }.buttonStyle(.borderless)
         }
     }
 
