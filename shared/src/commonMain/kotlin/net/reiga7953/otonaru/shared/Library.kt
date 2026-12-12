@@ -7,7 +7,9 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +48,7 @@ class Library(rootPath: String, configDir: String) {
     val progress: StateFlow<Map<String, Float>> = _progress.asStateFlow()
 
     private val _deletions = MutableStateFlow(0)
+    private val workJobs = MutableStateFlow<Map<Int, Job>>(emptyMap())
 
     /** 削除のたびに増える。削除は [progress] を動かさないので、画面はこれでも読み直す。 */
     val deletions: StateFlow<Int> = _deletions.asStateFlow()
@@ -180,7 +183,7 @@ class Library(rootPath: String, configDir: String) {
         writeText(Path(workDir(work), WORK_FILE), AsmrJson.encodeToString(Work.serializer(), work))
         val tracksFile = Path(workDir(work), TRACKS_FILE)
         if (!SystemFileSystem.exists(tracksFile)) {
-            scope.launch {
+            scope.launch(workJob(work)) {
                 // 直前に詳細画面で取った応答が HTTP キャッシュにあるので、通常は通信しない。
                 // 失敗しても詳細画面がオンラインで開ければ足りるので握りつぶす
                 try {
@@ -192,7 +195,7 @@ class Library(rootPath: String, configDir: String) {
 
         tracks.filter { localPath(work, it) == null && (_progress.value[it.id] ?: -1f) < 0f }.forEach { track ->
             _progress.update { it + (track.id to 0f) }
-            scope.launch {
+            scope.launch(workJob(work)) {
                 try {
                     fileSlots.withPermit {
                         downloader.download(track.downloadUrl, fileOf(work, track)) { done, total ->
@@ -201,6 +204,7 @@ class Library(rootPath: String, configDir: String) {
                     }
                     _progress.update { it - track.id }
                 } catch (e: CancellationException) {
+                    _progress.update { it - track.id } // 作品の削除で止めたとき
                     throw e
                 } catch (e: Exception) {
                     _progress.update { it + (track.id to -1f) }
@@ -209,18 +213,32 @@ class Library(rootPath: String, configDir: String) {
         }
     }
 
-    /** 1 曲を消す。音声が 1 つも残らなければ作品ごと消し、ダウンロード一覧からも外す。 */
+    /**
+     * 1 曲を消す。音声が 1 つも残らなければ作品ごと消し、ダウンロード一覧からも外す。
+     * 順番待ちの曲がある作品は残す（後から書かれるファイルが work.json の無いフォルダーに入り、一覧から漏れるため）。
+     */
     @Throws(IOException::class)
     fun deleteDownload(work: Work, track: Track) = notifyingDeletion {
         SystemFileSystem.delete(fileOf(work, track), mustExist = false)
-        if (!hasAudio(workDir(work))) deleteRecursively(workDir(work))
+        val busy = workJobs.value[work.id]?.children?.any() == true
+        if (!busy && !hasAudio(workDir(work))) deleteRecursively(workDir(work))
     }
 
-    @Throws(IOException::class)
-    fun deleteWork(work: Work) = notifyingDeletion { deleteRecursively(workDir(work)) }
+    /** 作品のダウンロードを止め、終わるのを待ってからフォルダーごと消す。止めずに消すと、順番待ちの曲がフォルダーを作り直す。 */
+    @Throws(Exception::class)
+    suspend fun deleteWork(work: Work) = notifyingDeletion {
+        workJobs.value[work.id]?.cancelAndJoin()
+        workJobs.update { it - work.id }
+        deleteRecursively(workDir(work))
+    }
+
+    // 作品ごとのダウンロードの親。削除のときに、走っている曲も順番待ちの曲もまとめて止める
+    private fun workJob(work: Work): Job = workJobs.updateAndGet { jobs ->
+        if (jobs[work.id]?.isActive == true) jobs else jobs + (work.id to SupervisorJob(scope.coroutineContext[Job]))
+    }.getValue(work.id)
 
     // 途中で失敗しても消えた分はあるので、画面には必ず読み直させる
-    private fun notifyingDeletion(block: () -> Unit) = try {
+    private inline fun notifyingDeletion(block: () -> Unit) = try {
         block()
     } finally {
         _deletions.update { it + 1 }

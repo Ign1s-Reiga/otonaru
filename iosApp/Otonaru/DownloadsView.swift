@@ -35,7 +35,9 @@ struct DownloadsView: View {
             presenting: deleting
         ) { work in
             Button(app.strings.delete, role: .destructive) {
-                do { try app.library.deleteWork(work: work) } catch { deleteFailed = true }
+                Task {
+                    do { try await app.library.deleteWork(work: work) } catch { deleteFailed = true }
+                }
             }
         }
         .alert(app.strings.deleteFailed, isPresented: $deleteFailed) { Button(app.strings.close) {} }
