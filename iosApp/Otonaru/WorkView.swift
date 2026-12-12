@@ -75,6 +75,8 @@ struct WorkView: View {
                         if let first = queue.first { play(first, in: queue) }
                     }
                 }
+                // 評価・販売数・金額・DLsite へのリンクなどはこのシートに
+                Button(app.strings.workDetails, systemImage: "info.circle") { showsDetails = true }
                 Button(app.strings.downloadAll, systemImage: "arrow.down.circle") {
                     if let tracks { app.library.download(work: work, tracks: tracks) }
                 }
@@ -147,28 +149,26 @@ struct WorkView: View {
             let details = [
                 work.releaseDate,
                 work.duration.map { formatDuration(Double(truncating: $0)) } ?? "",
-                work.price > 0 ? "\(work.price) JPY" : "",
             ].filter { !$0.isEmpty }
             if !details.isEmpty {
                 Text(details.joined(separator: " · "))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            // サイトの作品ページと同じく年齢指定・字幕・他の言語版を出す。評価・販売数・DLsite へのリンクなどは「作品詳細」に
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    if let age = app.strings.age(work.ageCategory) { InfoLabel(text: age) }
-                    if work.hasSubtitle { InfoLabel(text: app.strings.subtitles) }
-                    ForEach(work.otherEditions, id: \.id) { edition in
-                        Button { search = SearchQuery(title: edition.lang, keyword: edition.sourceId) } label: {
-                            Label(edition.lang, systemImage: "character.bubble").font(.subheadline)
+            // サイトの作品ページと同じく年齢指定・字幕・他の言語版を出す
+            let age = app.strings.age(work.ageCategory)
+            if age != nil || work.hasSubtitle || !work.otherEditions.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        if let age { InfoLabel(text: age) }
+                        if work.hasSubtitle { InfoLabel(text: app.strings.subtitles) }
+                        ForEach(work.otherEditions, id: \.id) { edition in
+                            Button { search = SearchQuery(title: edition.lang, keyword: edition.sourceId) } label: {
+                                Label(edition.lang, systemImage: "character.bubble").font(.subheadline)
+                            }
+                            .buttonStyle(.borderless)
                         }
-                        .buttonStyle(.borderless)
                     }
-                    Button { showsDetails = true } label: {
-                        Label(app.strings.workDetails, systemImage: "info.circle").font(.subheadline)
-                    }
-                    .buttonStyle(.borderless)
                 }
             }
             // サークル・CV・タグはサイトの検索構文（$circle:名前$ など）で絞り込む。
