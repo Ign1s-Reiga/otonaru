@@ -21,6 +21,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 
+/** 配信 URL をファイル URI のクエリに載せる。ファイルが消えていたら PlaybackService がそちらを開く（MediaItem を越えて渡せるのは URI だけ）。 */
+private fun Uri.withStreamFallback(fallback: String?): Uri =
+    if (fallback == null) this else buildUpon().appendQueryParameter(STREAM_FALLBACK, fallback).build()
+
+internal const val STREAM_FALLBACK = "stream_fallback"
+
 /** PlaybackService の MediaSession に繋ぐ MediaController。Activity が消えても再生はサービス側で続く。 */
 class AndroidPlayer(context: Context) : AudioPlayer, AutoCloseable {
     private val _state = MutableStateFlow(PlayerState())
@@ -97,7 +103,7 @@ class AndroidPlayer(context: Context) : AudioPlayer, AutoCloseable {
 
     private fun QueueItem.toMediaItem() = MediaItem.Builder()
         .setMediaId(id)
-        .setUri(if (uri.startsWith("/")) Uri.fromFile(File(uri)) else Uri.parse(uri))
+        .setUri(if (uri.startsWith("/")) Uri.fromFile(File(uri)).withStreamFallback(fallbackUri) else Uri.parse(uri))
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)

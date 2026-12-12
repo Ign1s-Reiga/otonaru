@@ -1,6 +1,12 @@
 package net.reiga7953.otonaru.android
 
 import android.content.Intent
+import android.net.Uri
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
@@ -19,8 +25,18 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true) // イヤホンが抜けたら止める
             .setWakeMode(C.WAKE_MODE_NETWORK) // 画面オフ中のストリーミングを維持
+            .setMediaSourceFactory(DefaultMediaSourceFactory(ResolvingDataSource.Factory(DefaultDataSource.Factory(this), ::resolve)))
             .build()
         session = MediaSession.Builder(this, player).build()
+    }
+
+    // ダウンロード済みの曲が消されていたら配信で流す。開くたびに見るので、再生中の曲を消して巻き戻したときも続く
+    private fun resolve(spec: DataSpec): DataSpec {
+        val uri = spec.uri
+        if (uri.scheme != "file") return spec
+        val fallback = uri.getQueryParameter(STREAM_FALLBACK) ?: return spec
+        val file = uri.buildUpon().clearQuery().build()
+        return spec.withUri(if (File(file.path.orEmpty()).exists()) file else Uri.parse(fallback))
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session

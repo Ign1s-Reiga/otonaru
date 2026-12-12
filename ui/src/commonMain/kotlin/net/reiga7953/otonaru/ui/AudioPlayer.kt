@@ -2,8 +2,18 @@ package net.reiga7953.otonaru.ui
 
 import kotlinx.coroutines.flow.StateFlow
 
-/** uri は http(s) URL かローカルファイルの絶対パス。 */
-data class QueueItem(val id: String, val title: String, val artist: String, val artworkUrl: String, val uri: String)
+/**
+ * uri は http(s) URL かローカルファイルの絶対パス。
+ * fallbackUri は uri がローカルファイルのときだけ付ける配信 URL で、再生までにそのファイルが消されていたらこちらを流す。
+ */
+data class QueueItem(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String,
+    val uri: String,
+    val fallbackUri: String? = null,
+)
 
 data class PlayerState(
     val item: QueueItem? = null,

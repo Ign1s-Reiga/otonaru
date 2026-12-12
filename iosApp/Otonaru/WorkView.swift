@@ -250,9 +250,14 @@ struct WorkView: View {
     private func play(_ track: Track, in tracks: [Track]) {
         let items = tracks.compactMap { t -> PlayerModel.Item? in
             let uri = app.library.playbackUri(work: work, track: t)
-            let url = uri.hasPrefix("/") ? URL(fileURLWithPath: uri) : URL(string: uri)
+            let isLocal = uri.hasPrefix("/")
+            let url = isLocal ? URL(fileURLWithPath: uri) : URL(string: uri)
             return url.map {
-                PlayerModel.Item(id: t.id, title: t.title, artist: work.name, artworkURL: URL(string: work.mainCoverUrl), url: $0)
+                // キューは再生前に作るので、後でダウンロードを消しても流せるよう配信 URL を添える
+                PlayerModel.Item(
+                    id: t.id, title: t.title, artist: work.name, artworkURL: URL(string: work.mainCoverUrl), url: $0,
+                    fallbackURL: isLocal ? URL(string: t.streamUrl) : nil
+                )
             }
         }
         player.play(items, at: items.firstIndex { $0.id == track.id } ?? 0)

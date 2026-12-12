@@ -12,6 +12,8 @@ final class PlayerModel {
         let artist: String
         let artworkURL: URL?
         let url: URL
+        /// url がローカルファイルのときだけ付ける配信 URL。再生までにファイルが消されていたらこちらを流す
+        var fallbackURL: URL? = nil
     }
 
     private(set) var queue: [Item] = []
@@ -86,7 +88,8 @@ final class PlayerModel {
         position = 0
         duration = 0
         artwork = nil
-        player.replaceCurrentItem(with: AVPlayerItem(url: item.url))
+        let missing = item.url.isFileURL && !FileManager.default.fileExists(atPath: item.url.path(percentEncoded: false))
+        player.replaceCurrentItem(with: AVPlayerItem(url: missing ? item.fallbackURL ?? item.url : item.url))
         resume()
         updateNowPlaying()
         loadArtwork(for: item)
