@@ -1,5 +1,12 @@
 package net.reiga7953.otonaru.ui
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,7 +85,7 @@ fun MiniPlayer(state: PlayerState, player: AudioPlayer, onOpen: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerSheet(state: PlayerState, player: AudioPlayer, rewindSeconds: Int, forwardSeconds: Int, onDismiss: () -> Unit) {
+fun PlayerSheet(state: PlayerState, player: AudioPlayer, sleepTimer: SleepTimer, rewindSeconds: Int, forwardSeconds: Int, onDismiss: () -> Unit) {
     val item = state.item ?: return
     val s = LocalStrings.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -133,6 +140,35 @@ fun PlayerSheet(state: PlayerState, player: AudioPlayer, rewindSeconds: Int, for
                     Icon(forwardIcon(forwardSeconds), contentDescription = s.forwardBy(forwardSeconds))
                 }
             }
+            SleepTimerButton(sleepTimer)
+        }
+    }
+}
+
+/** スリープタイマー。動いている間はボタンに残り時間を出す。 */
+@Composable
+private fun SleepTimerButton(timer: SleepTimer) {
+    val s = LocalStrings.current
+    val sleep by timer.state.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) {
+            Icon(Icons.Filled.Bedtime, contentDescription = if (sleep == null) null else s.sleepTimer)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                when (val value = sleep) {
+                    null -> s.sleepTimer
+                    SleepState.EndOfTrack -> s.sleepEndOfTrack
+                    is SleepState.Remaining -> formatTime(value.time.inWholeMilliseconds)
+                },
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (sleep != null) DropdownMenuItem(text = { Text(s.sleepOff) }, onClick = { open = false; timer.cancel() })
+            listOf(15, 30, 45, 60, 90).forEach { minutes ->
+                DropdownMenuItem(text = { Text(s.sleepMinutes(minutes)) }, onClick = { open = false; timer.start(minutes) })
+            }
+            DropdownMenuItem(text = { Text(s.sleepEndOfTrack) }, onClick = { open = false; timer.startEndOfTrack() })
         }
     }
 }

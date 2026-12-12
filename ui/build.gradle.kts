@@ -26,5 +26,9 @@ kotlin {
             implementation(libs.coil.ktor)
         }
         androidMain.dependencies { implementation(libs.activity.compose) }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.coroutines.test)
+        }
     }
 }

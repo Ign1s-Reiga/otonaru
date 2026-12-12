@@ -41,10 +41,10 @@ import net.reiga7953.otonaru.shared.ThemeMode
 import net.reiga7953.otonaru.shared.Work
 
 @Composable
-fun OtonaruApp(library: Library, player: AudioPlayer) {
+fun OtonaruApp(library: Library, player: AudioPlayer, sleepTimer: SleepTimer) {
     val settings by library.settings.collectAsState()
     OtonaruTheme(dark = settings.theme.isDark()) {
-        CompositionLocalProvider(LocalStrings provides stringsFor(settings.language)) { AppContent(library, player) }
+        CompositionLocalProvider(LocalStrings provides stringsFor(settings.language)) { AppContent(library, player, sleepTimer) }
     }
 }
 
@@ -64,7 +64,7 @@ private sealed interface Route {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppContent(library: Library, player: AudioPlayer) {
+private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepTimer) {
     val scope = rememberCoroutineScope()
     val settings by library.settings.collectAsState()
     val browse = remember { BrowseModel(scope, settings.globalFilter) { page, order, keyword -> library.works(page, order, keyword) } }
@@ -164,5 +164,5 @@ private fun AppContent(library: Library, player: AudioPlayer) {
         }
     }
 
-    if (showPlayer && state.item != null) PlayerSheet(state, player, settings.rewindSeconds, settings.forwardSeconds, onDismiss = { showPlayer = false })
+    if (showPlayer && state.item != null) PlayerSheet(state, player, sleepTimer, settings.rewindSeconds, settings.forwardSeconds, onDismiss = { showPlayer = false })
 }

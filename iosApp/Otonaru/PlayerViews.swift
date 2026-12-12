@@ -115,6 +115,8 @@ struct NowPlayingView: View {
                 .buttonBorderShape(.circle)
                 .font(.title2)
             }
+
+            SleepTimerMenu()
         }
         .padding(24)
         .presentationDragIndicator(.visible)
@@ -122,5 +124,37 @@ struct NowPlayingView: View {
 
     private func format(_ seconds: Double) -> String {
         Duration.seconds(seconds).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
+    }
+}
+
+/// スリープタイマー。動いている間は残り時間を数える
+private struct SleepTimerMenu: View {
+    @Environment(AppModel.self) private var app
+    @Environment(PlayerModel.self) private var player
+
+    var body: some View {
+        let s = app.strings
+        Menu {
+            if player.sleep != nil {
+                Button(s.sleepOff, systemImage: "xmark") { player.cancelSleep() }
+            }
+            ForEach([15, 30, 45, 60, 90], id: \.self) { minutes in
+                Button(s.sleepMinutes(minutes)) { player.startSleepTimer(minutes: minutes) }
+            }
+            Button(s.sleepEndOfTrack) { player.sleepAtEndOfTrack() }
+        } label: {
+            Label {
+                switch player.sleep {
+                case .at(let end): Text(timerInterval: Date.now...end, countsDown: true).monospacedDigit()
+                case .endOfTrack: Text(s.sleepEndOfTrack)
+                case nil: Text(s.sleepTimer)
+                }
+            } icon: {
+                Image(systemName: player.sleep == nil ? "moon.zzz" : "moon.zzz.fill")
+            }
+            .font(.subheadline)
+        }
+        .buttonStyle(.glass)
+        .accessibilityLabel(s.sleepTimer)
     }
 }

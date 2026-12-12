@@ -120,6 +120,10 @@ class Strings(
     val requestFailed: String,
     val previousPage: String,
     val nextPage: String,
+    val sleepTimer: String,
+    val sleepOff: String,
+    val sleepEndOfTrack: String,
+    val sleepMinutes: (Int) -> String,
 )
 
 val JaStrings = Strings(
@@ -231,6 +235,10 @@ val JaStrings = Strings(
     requestFailed = "通信に失敗しました",
     previousPage = "前のページ",
     nextPage = "次のページ",
+    sleepTimer = "スリープタイマー",
+    sleepOff = "オフ",
+    sleepEndOfTrack = "この曲の終わりまで",
+    sleepMinutes = { "$it 分" },
 )
 
 val EnStrings = Strings(
@@ -342,6 +350,10 @@ val EnStrings = Strings(
     requestFailed = "Request failed",
     previousPage = "Previous page",
     nextPage = "Next page",
+    sleepTimer = "Sleep timer",
+    sleepOff = "Off",
+    sleepEndOfTrack = "End of track",
+    sleepMinutes = { "$it min" },
 )
 
 val ZhStrings = Strings(
@@ -453,6 +465,10 @@ val ZhStrings = Strings(
     requestFailed = "请求失败",
     previousPage = "上一页",
     nextPage = "下一页",
+    sleepTimer = "睡眠定时",
+    sleepOff = "关闭",
+    sleepEndOfTrack = "播放完本曲",
+    sleepMinutes = { "$it 分钟" },
 )
 
 fun stringsFor(language: Language): Strings = when (language) {
