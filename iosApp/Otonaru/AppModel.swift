@@ -19,7 +19,10 @@ final class AppModel {
     /// 削除のたびに増える。削除は progress を動かさないので、画面はこれも見て読み直す
     private(set) var deletions = 0
     private(set) var settings: Settings
+    /// API が失敗したときに数秒だけ出すバナーの文言
+    private(set) var failureMessage: String?
     @ObservationIgnored private var stopWatching: [() -> Void] = []
+    @ObservationIgnored private var hideFailure: Task<Void, Never>?
 
     var strings: Strings { .of(settings.language) }
 
@@ -54,6 +57,20 @@ final class AppModel {
             library.watchSettings { [weak self] settings in
                 MainActor.assumeIsolated { self?.settings = settings }
             },
+            library.watchFailures { [weak self] failure in
+                MainActor.assumeIsolated { self?.showFailure(failure) }
+            },
         ]
+    }
+
+    private func showFailure(_ failure: ApiFailure) {
+        let message = failure.status.map { "\(strings.requestFailed) (HTTP \($0.intValue))" } ?? strings.requestFailed
+        failureMessage = message
+        AccessibilityNotification.Announcement(message).post()
+        hideFailure?.cancel()
+        hideFailure = Task {
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { failureMessage = nil }
+        }
     }
 }

@@ -118,26 +118,22 @@ fun WorkScreen(
     // 視聴進捗（ログイン中だけ）。サイトと同じく作品情報を取り直して、今の進捗と評価・感想を得る
     val scope = rememberCoroutineScope()
     var review by remember(work.id) { mutableStateOf<Work?>(null) }
-    var progressError by remember(work.id) { mutableStateOf<String?>(null) }
     var progressMenu by remember(work.id) { mutableStateOf(false) }
     var reviewLoading by remember(work.id) { mutableStateOf(false) }
-    // 失敗はボタンの下に出す。読めていなくてもボタンは押せて、押せば読み直す（読んでいる間だけ押せない）
+    // 失敗はスナックバーで知らせる（Library.failures）。読めていなくてもボタンは押せて、押せば読み直す（読んでいる間だけ押せない）
     suspend fun loadReview(): Boolean = try {
         reviewLoading = true
         review = library.review(work)
-        progressError = null
         true
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        progressError = s.progressLoadFailed
         false
     } finally {
         reviewLoading = false
     }
     LaunchedEffect(work.id, settings.userName) {
         review = null
-        progressError = null
         if (settings.userName != null) loadReview()
     }
     fun openProgressMenu() {
@@ -148,11 +144,10 @@ fun WorkScreen(
         scope.launch {
             try {
                 review = library.setProgress(current, progress)
-                progressError = null
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                progressError = s.progressSaveFailed
+                // スナックバーで知らせ済み
             }
         }
     }
@@ -209,7 +204,6 @@ fun WorkScreen(
                         }
                     }
                 }
-                progressError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         }
     }

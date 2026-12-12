@@ -11,6 +11,8 @@ fun Library.watchProgress(onChange: (Map<String, Float>) -> Unit): () -> Unit = 
 
 fun Library.watchDeletions(onChange: (Int) -> Unit): () -> Unit = watch(deletions, onChange)
 
+fun Library.watchFailures(onChange: (ApiFailure) -> Unit): () -> Unit = watch(failures, onChange)
+
 fun Library.watchSettings(onChange: (Settings) -> Unit): () -> Unit = watch(settings, onChange)
 
 private fun <T> watch(flow: Flow<T>, onChange: (T) -> Unit): () -> Unit {

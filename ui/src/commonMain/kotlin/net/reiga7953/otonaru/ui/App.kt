@@ -17,6 +17,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -81,6 +83,14 @@ private fun AppContent(library: Library, player: AudioPlayer) {
     }
     PlatformBackHandler(enabled = stack.isNotEmpty()) { stack.removeLast() }
 
+    // API の失敗は M3 のスナックバーで知らせる（Android・デスクトップでトーストに当たるもの）
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(s) {
+        library.failures.collect { failure ->
+            snackbar.showSnackbar(failure.status?.let { "${s.requestFailed} (HTTP $it)" } ?: s.requestFailed)
+        }
+    }
+
     fun selectTab(index: Int) {
         tab = index
         stack.clear()
@@ -94,6 +104,7 @@ private fun AppContent(library: Library, player: AudioPlayer) {
     )
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             val top = stack.lastOrNull()
             if (top != null) {

@@ -13,7 +13,6 @@ struct WorkView: View {
     @State private var showsDetails = false
     /// 自分の評価・感想・視聴進捗を含む作品情報（ログイン中だけ読む）
     @State private var review: Work?
-    @State private var progressError: String?
     @State private var reviewLoading = false
     @State private var reviewFailed = false
     /// 開いているフォルダー（作品ルートからの相対パス。ルートは ""）
@@ -93,7 +92,7 @@ struct WorkView: View {
                             reviewFailed ? app.strings.progressLoadFailed : app.strings.progress,
                             systemImage: reviewFailed ? "exclamationmark.circle" : "headphones"
                         ) {
-                            Task { await loadReview(showsError: true) }
+                            Task { await loadReview() }
                         }
                         .disabled(reviewLoading)
                     } else {
@@ -118,12 +117,7 @@ struct WorkView: View {
         .task(id: app.settings.userName) {
             review = nil
             reviewFailed = false
-            if app.settings.userName != nil { await loadReview(showsError: false) }
-        }
-        .alert(app.strings.progress, isPresented: Binding(get: { progressError != nil }, set: { if !$0 { progressError = nil } })) {
-            Button(app.strings.close) {}
-        } message: {
-            Text(progressError ?? "")
+            if app.settings.userName != nil { await loadReview() }
         }
         .sheet(isPresented: $showsPlaylists) { PlaylistPickerSheet(work: work) }
         .sheet(isPresented: $showsDetails) { WorkDetailsSheet(work: work) }
@@ -219,7 +213,8 @@ struct WorkView: View {
         }
     }
 
-    private func loadReview(showsError: Bool) async {
+    /// 失敗はバナーで知らせる（AppModel が Library.failures を見ている）。開いた直後の失敗はアイコンにも残す
+    private func loadReview() async {
         reviewLoading = true
         defer { reviewLoading = false }
         do {
@@ -227,19 +222,14 @@ struct WorkView: View {
             reviewFailed = false
         } catch {
             reviewFailed = true
-            if showsError { progressError = app.strings.progressLoadFailed }
         }
     }
 
-    /// 評価と感想は読んだ値をそのまま送り直す。失敗はアラートで知らせる
+    /// 評価と感想は読んだ値をそのまま送り直す。失敗はバナーで知らせる
     private func setProgress(_ progress: ListenProgress) {
         guard let current = review else { return }
         Task {
-            do {
-                review = try await app.library.setProgress(review: current, progress: progress)
-            } catch {
-                progressError = app.strings.progressSaveFailed
-            }
+            if let updated = try? await app.library.setProgress(review: current, progress: progress) { review = updated }
         }
     }
 

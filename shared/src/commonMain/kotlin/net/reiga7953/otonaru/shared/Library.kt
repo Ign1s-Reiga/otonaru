@@ -3,6 +3,7 @@ package net.reiga7953.otonaru.shared
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.ResponseException
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -10,6 +11,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +53,10 @@ class Library(rootPath: String, configDir: String) {
     val progress: StateFlow<Map<String, Float>> = _progress.asStateFlow()
 
     private val _deletions = MutableStateFlow(0)
+    private val _failures = MutableSharedFlow<ApiFailure>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** API の失敗（ログインを除く）。画面はトースト（スナックバー・バナー）で知らせる。続けて失敗したら最後の 1 件だけ残す。 */
+    val failures: SharedFlow<ApiFailure> = _failures.asSharedFlow()
     private val workJobs = MutableStateFlow<Map<Int, Job>>(emptyMap())
 
     /** 削除のたびに増える。削除は [progress] を動かさないので、画面はこれでも読み直す。 */
@@ -84,6 +93,18 @@ class Library(rootPath: String, configDir: String) {
 
     fun logout() = updateSettings { it.copy(userName = null, token = null) }
 
+    /** 失敗を [failures] に流してから投げ直す。トークンが拒否されたらログアウトし、匿名でやり直す。 */
+    private suspend fun <T> request(block: suspend () -> T): T = reporting { withAuthRetry(block) }
+
+    private inline fun <T> reporting(block: () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        _failures.tryEmit(ApiFailure((e as? ResponseException)?.response?.status?.value))
+        throw e
+    }
+
     /** 期限切れなどでトークンが拒否されたらログアウトし、匿名でやり直す。 */
     private suspend fun <T> withAuthRetry(block: suspend () -> T): T = try {
         block()
@@ -102,11 +123,11 @@ class Library(rootPath: String, configDir: String) {
 
     /** 視聴進捗が [progress] の作品（要ログイン）。 */
     @Throws(Exception::class)
-    suspend fun progressWorks(progress: ListenProgress, page: Int): WorksPage = withAuthRetry { api.progressWorks(progress.key, page) }
+    suspend fun progressWorks(progress: ListenProgress, page: Int): WorksPage = request { api.progressWorks(progress.key, page) }
 
     /** 作品に付けた自分の評価・感想・視聴進捗を、作品情報ごと取り直す（要ログイン）。 */
     @Throws(Exception::class)
-    suspend fun review(work: Work): Work = withAuthRetry { api.work(work.id) }
+    suspend fun review(work: Work): Work = request { api.work(work.id) }
 
     /**
      * 視聴進捗を付ける。サイトと同じく評価と感想も一緒に送るので、[review] で読んだ値をそのまま送り直す。
@@ -114,35 +135,35 @@ class Library(rootPath: String, configDir: String) {
      */
     @Throws(Exception::class)
     suspend fun setProgress(review: Work, progress: ListenProgress): Work {
-        withAuthRetry { api.putReview(review.id, review.userRating, review.reviewText, progress.key) }
+        request { api.putReview(review.id, review.userRating, review.reviewText, progress.key) }
         return review.copy(progress = progress.key)
     }
 
     @Throws(Exception::class)
     suspend fun works(page: Int, order: Order, keyword: String?): WorksPage =
-        withAuthRetry { api.works(page, order, searchKeyword(settings.value.globalFilter, keyword)) }
+        request { api.works(page, order, searchKeyword(settings.value.globalFilter, keyword)) }
 
     // --- プレイリスト（asmr.one アカウントと同期。要ログイン） ---
 
     @Throws(Exception::class)
-    suspend fun playlists(): List<Playlist> = api.playlists(1).playlists
+    suspend fun playlists(): List<Playlist> = request { api.playlists(1).playlists }
 
     @Throws(Exception::class)
-    suspend fun playlistWorks(playlist: Playlist, page: Int): WorksPage = api.playlistWorks(playlist.id, page)
+    suspend fun playlistWorks(playlist: Playlist, page: Int): WorksPage = request { api.playlistWorks(playlist.id, page) }
 
     /** 自分のプレイリスト一覧。各要素の exist が「[work] が入っているか」。 */
     @Throws(Exception::class)
-    suspend fun playlistsContaining(work: Work): List<Playlist> = api.playlistsContaining(work.id).playlists
+    suspend fun playlistsContaining(work: Work): List<Playlist> = request { api.playlistsContaining(work.id).playlists }
 
     @Throws(Exception::class)
-    suspend fun createPlaylist(name: String) = api.createPlaylist(name.trim(), settings.value.language.tagKey)
+    suspend fun createPlaylist(name: String) = request { api.createPlaylist(name.trim(), settings.value.language.tagKey) }
 
     @Throws(Exception::class)
-    suspend fun setInPlaylist(playlist: Playlist, work: Work, include: Boolean) = api.setInPlaylist(playlist.id, work.id, include)
+    suspend fun setInPlaylist(playlist: Playlist, work: Work, include: Boolean) = request { api.setInPlaylist(playlist.id, work.id, include) }
 
     /** ネットワーク優先。オフライン時はダウンロード済み作品の保存済みトラック一覧を使う。 */
     @Throws(Exception::class)
-    suspend fun tracks(work: Work): List<Track> {
+    suspend fun tracks(work: Work): List<Track> = reporting {
         val cache = Path(workDir(work), TRACKS_FILE)
         val json = try {
             withAuthRetry { api.tracksJson(work.id) }.also { if (SystemFileSystem.exists(workDir(work))) writeText(cache, it) }
@@ -151,7 +172,7 @@ class Library(rootPath: String, configDir: String) {
         } catch (e: Exception) {
             if (SystemFileSystem.exists(cache)) readText(cache) else throw e
         }
-        return parseTracks(json)
+        parseTracks(json)
     }
 
     private fun apply(settings: Settings) {
@@ -276,6 +297,9 @@ class Library(rootPath: String, configDir: String) {
         const val TRACKS_FILE = "tracks.json"
     }
 }
+
+/** API の失敗。[status] は HTTP ステータス（応答が無かったときは null）。 */
+data class ApiFailure(val status: Int?)
 
 /** サイトと同じく、グローバルフィルターを検索キーワードの前に付ける。どちらも空なら通常の一覧（null）。 */
 internal fun searchKeyword(filter: String, keyword: String?): String? =
