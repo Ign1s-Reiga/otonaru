@@ -204,11 +204,13 @@ class Library(rootPath: String, configDir: String) {
                     }
                     _progress.update { it - track.id }
                 } catch (e: CancellationException) {
-                    _progress.update { it - track.id } // 作品の削除で止めたとき
                     throw e
                 } catch (e: Exception) {
                     _progress.update { it + (track.id to -1f) }
                 }
+            }.invokeOnCompletion { cause ->
+                // 作品の削除で止めたとき。始まる前に止めると本体は動かないので、ここで外す
+                if (cause is CancellationException) _progress.update { it - track.id }
             }
         }
     }
