@@ -7,6 +7,7 @@ struct PlaylistsView: View {
     @State private var playlists: [Playlist]?
     @State private var pagination: Pagination?
     @State private var isLoadingMore = false
+    @State private var loadMoreFailed = false
     @State private var error: String?
     @State private var showsCreate = false
     @State private var newName = ""
@@ -29,22 +30,26 @@ struct PlaylistsView: View {
                                 }
                             }
                             .padding()
+                            if loadMoreFailed { retryMore.padding(.bottom) }
                         }
                     } else {
-                        List(playlists) { playlist in
-                            NavigationLink(value: playlist) {
-                                Label {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(s.name(playlist))
-                                        Text(s.worksCount(playlist.worksCount))
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                        List {
+                            ForEach(playlists) { playlist in
+                                NavigationLink(value: playlist) {
+                                    Label {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(s.name(playlist))
+                                            Text(s.worksCount(playlist.worksCount))
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    } icon: {
+                                        Image(systemName: playlist.symbol).foregroundStyle(Palette.primary)
                                     }
-                                } icon: {
-                                    Image(systemName: playlist.symbol).foregroundStyle(Palette.primary)
                                 }
+                                .task { if playlist == playlists.last { await loadMore() } }
                             }
-                            .task { if playlist == playlists.last { await loadMore() } }
+                            if loadMoreFailed { retryMore }
                         }
                     }
                 }
@@ -98,6 +103,12 @@ struct PlaylistsView: View {
         }
     }
 
+    /// 次のページで失敗したときのやり直し。最後の 1 件はもう出ているので、スクロールしても読み直さない
+    private var retryMore: some View {
+        Button(app.strings.retry) { Task { await loadMore() } }
+            .frame(maxWidth: .infinity)
+    }
+
     private func load() async {
         do {
             let result = try await app.library.playlists(page: 1)
@@ -109,12 +120,16 @@ struct PlaylistsView: View {
         }
     }
 
-    /// 1 ページは 96 件までなので、最後の 1 件が出たら次のページを足す（失敗はバナーで知らせ、もう一度出たときに読み直す）
+    /// 1 ページは 96 件までなので、最後の 1 件が出たら次のページを足す（失敗はバナーで知らせ、末尾にやり直しを出す）
     private func loadMore() async {
         guard let pagination, pagination.hasNext, !isLoadingMore else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
-        guard let result = try? await app.library.playlists(page: pagination.currentPage + 1) else { return }
+        guard let result = try? await app.library.playlists(page: pagination.currentPage + 1) else {
+            loadMoreFailed = true
+            return
+        }
+        loadMoreFailed = false
         let known = Set((playlists ?? []).map(\.id))
         playlists = (playlists ?? []) + result.playlists.filter { !known.contains($0.id) }
         self.pagination = result.pagination
