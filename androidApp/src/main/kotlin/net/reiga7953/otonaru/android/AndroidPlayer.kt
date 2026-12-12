@@ -9,11 +9,11 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import net.reiga7953.otonaru.ui.AudioPlayer
 import net.reiga7953.otonaru.ui.PlayerState
 import net.reiga7953.otonaru.ui.QueueItem
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,18 +28,33 @@ private fun Uri.withStreamFallback(fallback: String?): Uri =
 internal const val STREAM_FALLBACK = "stream_fallback"
 
 /** PlaybackService の MediaSession に繋ぐ MediaController。Activity が消えても再生はサービス側で続く。 */
-class AndroidPlayer(context: Context) : AudioPlayer, AutoCloseable {
+class AndroidPlayer(private val context: Context) : AudioPlayer {
     private val _state = MutableStateFlow(PlayerState())
     override val state: StateFlow<PlayerState> = _state.asStateFlow()
 
     private val scope = MainScope()
-    private val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
+    private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var pending: Pair<List<QueueItem>, Int>? = null // 接続前に押された再生
 
     init {
-        future.addListener({
-            controller = future.get().apply {
+        // 再生位置はイベントで来ないので再生中だけポーリング
+        scope.launch {
+            while (true) {
+                delay(500)
+                if (controller?.isPlaying == true) sync()
+            }
+        }
+    }
+
+    /** サービスに繋ぐ。画面を開くたびに呼ぶ（繋がっていれば何もしない）。 */
+    fun connect() {
+        if (future != null) return
+        val f = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
+        future = f
+        f.addListener({
+            if (future !== f) return@addListener // 繋がる前に切られた
+            controller = f.get().apply {
                 addListener(object : Player.Listener {
                     override fun onEvents(player: Player, events: Player.Events) = sync()
                 })
@@ -48,13 +63,14 @@ class AndroidPlayer(context: Context) : AudioPlayer, AutoCloseable {
             pending = null
             sync()
         }, ContextCompat.getMainExecutor(context))
-        // 再生位置はイベントで来ないので再生中だけポーリング
-        scope.launch {
-            while (true) {
-                delay(500)
-                if (controller?.isPlaying == true) sync()
-            }
-        }
+    }
+
+    /** サービスから離れる。繋いだままだと stopSelf してもサービス（と通知）が残るので、止まったまま閉じられたら呼ぶ。 */
+    fun disconnect() {
+        future?.let(MediaController::releaseFuture)
+        future = null
+        controller = null
+        _state.value = PlayerState()
     }
 
     private fun sync() {
@@ -73,7 +89,7 @@ class AndroidPlayer(context: Context) : AudioPlayer, AutoCloseable {
     }
 
     override fun play(queue: List<QueueItem>, index: Int) {
-        val c = controller ?: run { pending = queue to index; return }
+        val c = controller ?: run { pending = queue to index; connect(); return }
         c.setMediaItems(queue.map { it.toMediaItem() }, index, 0)
         c.prepare()
         c.play()
@@ -94,11 +110,6 @@ class AndroidPlayer(context: Context) : AudioPlayer, AutoCloseable {
 
     override fun seekTo(positionMs: Long) {
         controller?.seekTo(positionMs)
-    }
-
-    override fun close() {
-        scope.cancel()
-        MediaController.releaseFuture(future)
     }
 
     private fun QueueItem.toMediaItem() = MediaItem.Builder()

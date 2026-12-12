@@ -17,6 +17,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as OtonaruApplication
         val library = app.library
+        app.player.connect() // 閉じたときに切っていたら繋ぎ直す
         setContent { OtonaruApp(library, app.player, app.sleepTimer) }
         // アプリ内でテーマを固定したときもステータスバーの文字色を合わせる。
         // ナビゲーションバーは既定のままにする（透明にすると Android 8.0 の 3 ボタンが背景に埋もれる）
