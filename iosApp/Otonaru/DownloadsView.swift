@@ -4,6 +4,8 @@ import SwiftUI
 struct DownloadsView: View {
     @Environment(AppModel.self) private var app
     @State private var works: [Work] = []
+    @State private var deleting: Work?
+    @State private var deleteFailed = false
 
     var body: some View {
         List(works) { work in
@@ -20,7 +22,23 @@ struct DownloadsView: View {
                     }
                 }
             }
+            // 確認してから消すので、行を即座に消す destructive ロールは使わない
+            .swipeActions {
+                Button(app.strings.delete, systemImage: "trash") { deleting = work }
+                    .tint(.red)
+            }
         }
+        .confirmationDialog(
+            app.strings.deleteWorkConfirm,
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible,
+            presenting: deleting
+        ) { work in
+            Button(app.strings.delete, role: .destructive) {
+                do { try app.library.deleteWork(work: work) } catch { deleteFailed = true }
+            }
+        }
+        .alert(app.strings.deleteFailed, isPresented: $deleteFailed) { Button(app.strings.close) {} }
         .overlay {
             if works.isEmpty {
                 ContentUnavailableView(
@@ -34,5 +52,6 @@ struct DownloadsView: View {
         .navigationDestination(for: Work.self) { WorkView(work: $0) }
         // キューの増減（開始・完了）のときだけディスクを読み直す
         .task(id: app.progress.keys.sorted()) { works = app.library.downloadedWorks() }
+        .onChange(of: app.deletions) { works = app.library.downloadedWorks() }
     }
 }

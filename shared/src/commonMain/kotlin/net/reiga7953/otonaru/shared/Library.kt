@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.io.IOException
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -43,6 +44,11 @@ class Library(rootPath: String, configDir: String) {
 
     /** ダウンロード中のトラック id → 0..1。失敗は -1。完了すると消える（以後は [localPath] が非 null）。 */
     val progress: StateFlow<Map<String, Float>> = _progress.asStateFlow()
+
+    private val _deletions = MutableStateFlow(0)
+
+    /** 削除のたびに増える。削除は [progress] を動かさないので、画面はこれでも読み直す。 */
+    val deletions: StateFlow<Int> = _deletions.asStateFlow()
 
     private val _settings = MutableStateFlow(
         if (SystemFileSystem.exists(settingsFile)) {
@@ -201,6 +207,33 @@ class Library(rootPath: String, configDir: String) {
                 }
             }
         }
+    }
+
+    /** 1 曲を消す。音声が 1 つも残らなければ作品ごと消し、ダウンロード一覧からも外す。 */
+    @Throws(IOException::class)
+    fun deleteDownload(work: Work, track: Track) = notifyingDeletion {
+        SystemFileSystem.delete(fileOf(work, track), mustExist = false)
+        if (!hasAudio(workDir(work))) deleteRecursively(workDir(work))
+    }
+
+    @Throws(IOException::class)
+    fun deleteWork(work: Work) = notifyingDeletion { deleteRecursively(workDir(work)) }
+
+    // 途中で失敗しても消えた分はあるので、画面には必ず読み直させる
+    private fun notifyingDeletion(block: () -> Unit) = try {
+        block()
+    } finally {
+        _deletions.update { it + 1 }
+    }
+
+    // 書きかけ（.partN）も音声として数え、ダウンロード中の作品を消さない
+    private fun hasAudio(dir: Path): Boolean = SystemFileSystem.list(dir).any {
+        if (SystemFileSystem.metadataOrNull(it)?.isDirectory == true) hasAudio(it) else it.name != WORK_FILE && it.name != TRACKS_FILE
+    }
+
+    private fun deleteRecursively(path: Path) {
+        if (SystemFileSystem.metadataOrNull(path)?.isDirectory == true) SystemFileSystem.list(path).forEach(::deleteRecursively)
+        SystemFileSystem.delete(path, mustExist = false)
     }
 
     // 1% 刻みでだけ通知して UI の再描画を抑える

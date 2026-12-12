@@ -115,6 +115,10 @@ class Strings(
     val progressPostponed: String,
     val progressLoadFailed: String,
     val progressSaveFailed: String,
+    val delete: String,
+    val deleteDownloadConfirm: String,
+    val deleteWorkConfirm: String,
+    val deleteFailed: String,
 )
 
 val JaStrings = Strings(
@@ -221,6 +225,10 @@ val JaStrings = Strings(
     progressPostponed = "後で聴く",
     progressLoadFailed = "視聴進捗を読み込めませんでした。もう一度押すと読み直します",
     progressSaveFailed = "視聴進捗を更新できませんでした",
+    delete = "削除",
+    deleteDownloadConfirm = "このファイルを端末から削除しますか？",
+    deleteWorkConfirm = "この作品のダウンロード済みファイルをすべて削除しますか？",
+    deleteFailed = "削除できませんでした。再生中のファイルは消せないことがあります",
 )
 
 val EnStrings = Strings(
@@ -327,6 +335,10 @@ val EnStrings = Strings(
     progressPostponed = "Postponed",
     progressLoadFailed = "Could not load the progress. Tap again to retry",
     progressSaveFailed = "Could not update the progress",
+    delete = "Delete",
+    deleteDownloadConfirm = "Delete this file from this device?",
+    deleteWorkConfirm = "Delete all downloaded files of this work?",
+    deleteFailed = "Couldn't delete. A file that is playing may not be deletable.",
 )
 
 val ZhStrings = Strings(
@@ -433,6 +445,10 @@ val ZhStrings = Strings(
     progressPostponed = "搁置",
     progressLoadFailed = "无法读取收听进度。再次点击可重试",
     progressSaveFailed = "无法更新收听进度",
+    delete = "删除",
+    deleteDownloadConfirm = "要从此设备删除此文件吗？",
+    deleteWorkConfirm = "要删除此作品的所有已下载文件吗？",
+    deleteFailed = "无法删除。正在播放的文件可能无法删除。",
 )
 
 fun stringsFor(language: Language): Strings = when (language) {
