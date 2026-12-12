@@ -120,8 +120,10 @@ fun WorkScreen(
     var review by remember(work.id) { mutableStateOf<Work?>(null) }
     var progressError by remember(work.id) { mutableStateOf<String?>(null) }
     var progressMenu by remember(work.id) { mutableStateOf(false) }
-    // 失敗はボタンの下に出す。読めていなくてもボタンは押せて、押せば読み直す
+    var reviewLoading by remember(work.id) { mutableStateOf(false) }
+    // 失敗はボタンの下に出す。読めていなくてもボタンは押せて、押せば読み直す（読んでいる間だけ押せない）
     suspend fun loadReview(): Boolean = try {
+        reviewLoading = true
         review = library.review(work)
         progressError = null
         true
@@ -130,6 +132,8 @@ fun WorkScreen(
     } catch (_: Exception) {
         progressError = s.progressLoadFailed
         false
+    } finally {
+        reviewLoading = false
     }
     LaunchedEffect(work.id, settings.userName) {
         review = null
@@ -137,7 +141,7 @@ fun WorkScreen(
         if (settings.userName != null) loadReview()
     }
     fun openProgressMenu() {
-        if (review != null) progressMenu = true else scope.launch { progressMenu = loadReview() }
+        if (review != null) progressMenu = true else if (!reviewLoading) scope.launch { progressMenu = loadReview() }
     }
     fun setProgress(progress: ListenProgress) {
         val current = review ?: return
@@ -189,7 +193,7 @@ fun WorkScreen(
                             Text(s.addToPlaylist)
                         }
                         Box {
-                            OutlinedButton(onClick = ::openProgressMenu) {
+                            OutlinedButton(onClick = ::openProgressMenu, enabled = !reviewLoading) {
                                 Icon(Icons.Filled.Headphones, contentDescription = null)
                                 Text(review?.listenProgress?.let { s.label(it) } ?: s.progress)
                             }

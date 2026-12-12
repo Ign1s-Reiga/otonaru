@@ -14,6 +14,8 @@ struct WorkView: View {
     /// 自分の評価・感想・視聴進捗を含む作品情報（ログイン中だけ読む）
     @State private var review: Work?
     @State private var progressError: String?
+    @State private var reviewLoading = false
+    @State private var reviewFailed = false
     /// 開いているフォルダー（作品ルートからの相対パス。ルートは ""）
     @State private var path = ""
     @State private var error: String?
@@ -60,6 +62,7 @@ struct WorkView: View {
                     }
                 }
                 .defaultScrollAnchor(.trailing)
+                .defaultScrollAnchor(.trailing, for: .sizeChanges) // 階層を進んで長くなっても今いる階層を見せる
                 .textCase(nil)
             }
         }
@@ -83,11 +86,16 @@ struct WorkView: View {
                 }
                 if app.settings.userName != nil {
                     Button(app.strings.addToPlaylist, systemImage: "text.badge.plus") { showsPlaylists = true }
-                    // サイトの作品ページと同じ視聴進捗。読めていなければ、押したときに読み直す
+                    // サイトの作品ページと同じ視聴進捗。読めていなければ、押したときに読み直す。
+                    // 開いた直後の失敗はアラートにせず、アイコンで示す
                     if review == nil {
-                        Button(app.strings.progress, systemImage: "headphones") {
+                        Button(
+                            reviewFailed ? app.strings.progressLoadFailed : app.strings.progress,
+                            systemImage: reviewFailed ? "exclamationmark.circle" : "headphones"
+                        ) {
                             Task { await loadReview(showsError: true) }
                         }
+                        .disabled(reviewLoading)
                     } else {
                         Menu {
                             ForEach(ListenProgress.companion.all, id: \.self) { progress in
@@ -109,6 +117,7 @@ struct WorkView: View {
         .task { await load() }
         .task(id: app.settings.userName) {
             review = nil
+            reviewFailed = false
             if app.settings.userName != nil { await loadReview(showsError: false) }
         }
         .alert(app.strings.progress, isPresented: Binding(get: { progressError != nil }, set: { if !$0 { progressError = nil } })) {
@@ -211,9 +220,13 @@ struct WorkView: View {
     }
 
     private func loadReview(showsError: Bool) async {
+        reviewLoading = true
+        defer { reviewLoading = false }
         do {
             review = try await app.library.review(work: work)
+            reviewFailed = false
         } catch {
+            reviewFailed = true
             if showsError { progressError = app.strings.progressLoadFailed }
         }
     }
