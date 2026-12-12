@@ -155,7 +155,8 @@ private struct PlaylistCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Group {
-                if let cover {
+                // 画面の外から戻ってきたカードは作り直されるので、覚えているカバーを最初から出す
+                if let cover = cover ?? app.library.cachedPlaylistCover(playlist: playlist) {
                     Cover(url: cover)
                 } else {
                     Palette.primaryContainer
