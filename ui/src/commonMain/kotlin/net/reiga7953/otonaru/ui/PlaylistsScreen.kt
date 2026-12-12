@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -102,7 +103,7 @@ fun PlaylistsScreen(library: Library, onOpen: (Playlist) -> Unit, modifier: Modi
         @Composable
         fun LoadMoreAt(index: Int) {
             if (!pagedLists && index == list.orEmpty().lastIndex) {
-                LaunchedEffect(list?.size) { model.load(model.pagination.currentPage + 1, append = true) }
+                LaunchedEffect(list?.size) { model.loadMore() }
             }
         }
         when {
@@ -130,6 +131,7 @@ fun PlaylistsScreen(library: Library, onOpen: (Playlist) -> Unit, modifier: Modi
                             PlaylistCard(library, list[it], onClick = { onOpen(list[it]) })
                             LoadMoreAt(it)
                         }
+                        if (model.moreFailed) item(span = { GridItemSpan(maxLineSpan) }) { RetryMore(model) }
                     }
                 } else {
                     LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
@@ -143,6 +145,7 @@ fun PlaylistsScreen(library: Library, onOpen: (Playlist) -> Unit, modifier: Modi
                             )
                             LoadMoreAt(it)
                         }
+                        if (model.moreFailed) item { RetryMore(model) }
                     }
                 }
             }
@@ -171,6 +174,10 @@ private class PlaylistsModel(private val library: Library, private val scope: Co
         private set
     var refreshing by mutableStateOf(false)
         private set
+
+    /** 次のページの読み込みに失敗した。最後の 1 件はもう出ているので、スクロールしても読み直さない（末尾にやり直しを出す）。 */
+    var moreFailed by mutableStateOf(false)
+        private set
     private var loading = false
 
     fun load(page: Int, append: Boolean = false) {
@@ -182,10 +189,12 @@ private class PlaylistsModel(private val library: Library, private val scope: Co
                 playlists = if (append) (playlists.orEmpty() + result.playlists).distinctBy { it.id } else result.playlists
                 pagination = result.pagination
                 error = null
+                moreFailed = false
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 error = e.message ?: e.toString()
+                if (append) moreFailed = true
             } finally {
                 loading = false
                 refreshing = false
@@ -193,11 +202,19 @@ private class PlaylistsModel(private val library: Library, private val scope: Co
         }
     }
 
+    fun loadMore() = load(pagination.currentPage + 1, append = true)
+
     fun refresh() {
         if (loading) return
         refreshing = true
         load(1)
     }
+}
+
+/** スマホで次のページの読み込みに失敗したとき、一覧の末尾に出すやり直し。 */
+@Composable
+private fun RetryMore(model: PlaylistsModel) = Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    TextButton(onClick = model::loadMore) { Text(LocalStrings.current.retry) }
 }
 
 /** デスクトップのページ送り。 */
