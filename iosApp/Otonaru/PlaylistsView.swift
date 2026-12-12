@@ -5,6 +5,8 @@ import SwiftUI
 struct PlaylistsView: View {
     @Environment(AppModel.self) private var app
     @State private var playlists: [Playlist]?
+    @State private var pagination: Pagination?
+    @State private var isLoadingMore = false
     @State private var error: String?
     @State private var showsCreate = false
     @State private var newName = ""
@@ -23,6 +25,7 @@ struct PlaylistsView: View {
                                 ForEach(playlists) { playlist in
                                     NavigationLink(value: playlist) { PlaylistCard(playlist: playlist) }
                                         .buttonStyle(.plain)
+                                        .task { if playlist == playlists.last { await loadMore() } }
                                 }
                             }
                             .padding()
@@ -41,6 +44,7 @@ struct PlaylistsView: View {
                                     Image(systemName: playlist.symbol).foregroundStyle(Palette.primary)
                                 }
                             }
+                            .task { if playlist == playlists.last { await loadMore() } }
                         }
                     }
                 }
@@ -96,11 +100,24 @@ struct PlaylistsView: View {
 
     private func load() async {
         do {
-            playlists = try await app.library.playlists()
+            let result = try await app.library.playlists(page: 1)
+            playlists = result.playlists
+            pagination = result.pagination
             error = nil
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// 1 ページは 96 件までなので、最後の 1 件が出たら次のページを足す（失敗はバナーで知らせ、もう一度出たときに読み直す）
+    private func loadMore() async {
+        guard let pagination, pagination.hasNext, !isLoadingMore else { return }
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        guard let result = try? await app.library.playlists(page: pagination.currentPage + 1) else { return }
+        let known = Set((playlists ?? []).map(\.id))
+        playlists = (playlists ?? []) + result.playlists.filter { !known.contains($0.id) }
+        self.pagination = result.pagination
     }
 
     private func create() async {

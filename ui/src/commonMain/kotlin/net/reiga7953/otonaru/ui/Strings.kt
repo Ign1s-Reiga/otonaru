@@ -118,6 +118,8 @@ class Strings(
     val deleteWorkConfirm: String,
     val deleteFailed: String,
     val requestFailed: String,
+    val previousPage: String,
+    val nextPage: String,
 )
 
 val JaStrings = Strings(
@@ -227,6 +229,8 @@ val JaStrings = Strings(
     deleteWorkConfirm = "この作品のダウンロード済みファイルをすべて削除しますか？",
     deleteFailed = "削除できませんでした。再生中のファイルは消せないことがあります",
     requestFailed = "通信に失敗しました",
+    previousPage = "前のページ",
+    nextPage = "次のページ",
 )
 
 val EnStrings = Strings(
@@ -336,6 +340,8 @@ val EnStrings = Strings(
     deleteWorkConfirm = "Delete all downloaded files of this work?",
     deleteFailed = "Couldn't delete. A file that is playing may not be deletable.",
     requestFailed = "Request failed",
+    previousPage = "Previous page",
+    nextPage = "Next page",
 )
 
 val ZhStrings = Strings(
@@ -445,6 +451,8 @@ val ZhStrings = Strings(
     deleteWorkConfirm = "要删除此作品的所有已下载文件吗？",
     deleteFailed = "无法删除。正在播放的文件可能无法删除。",
     requestFailed = "请求失败",
+    previousPage = "上一页",
+    nextPage = "下一页",
 )
 
 fun stringsFor(language: Language): Strings = when (language) {

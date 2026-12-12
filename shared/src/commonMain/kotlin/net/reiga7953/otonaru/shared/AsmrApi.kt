@@ -128,9 +128,16 @@ class AsmrApi(
     suspend fun playlistWorks(id: String, page: Int): WorksPage =
         client.get(url("get-playlist-works", "id" to id, "page" to page, "pageSize" to WORKS_PAGE_SIZE)) { auth() }.body()
 
-    /** 自分のプレイリストを、[workId] が入っているか（exist）付きで返す。 */
-    suspend fun playlistsContaining(workId: Int): PlaylistsPage =
-        client.get(url("get-work-exist-status-in-my-playlists", "workID" to workId, "page" to 1, "pageSize" to PLAYLIST_PAGE_SIZE, "version" to 2)) { auth() }.body()
+    /** 自分のプレイリストを、[workId] が入っているか（exist）付きで返す。追加先を選ぶ画面用なので、1 ページに収まらなくても全部読む。 */
+    suspend fun playlistsContaining(workId: Int): List<Playlist> = buildList {
+        var page = 1
+        do {
+            val result: PlaylistsPage = client.get(
+                url("get-work-exist-status-in-my-playlists", "workID" to workId, "page" to page++, "pageSize" to PLAYLIST_PAGE_SIZE, "version" to 2),
+            ) { auth() }.body()
+            addAll(result.playlists)
+        } while (result.pagination.hasNext && result.playlists.isNotEmpty())
+    }
 
     suspend fun createPlaylist(name: String, locale: String) {
         client.post(url("create-playlist")) {
@@ -160,7 +167,8 @@ class AsmrApi(
 
     companion object {
         val DEFAULT_BASE_URL = Server.ORIGINAL.url
-        private const val PLAYLIST_PAGE_SIZE = 100
+        // サイトが返すのは 1 ページ 96 件まで（これより大きく頼んでも 96 件で切れ、次のページとずれる）
+        private const val PLAYLIST_PAGE_SIZE = 96
         private const val WORKS_PAGE_SIZE = 24
     }
 }
