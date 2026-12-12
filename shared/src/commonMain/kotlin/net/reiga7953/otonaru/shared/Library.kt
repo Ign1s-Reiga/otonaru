@@ -151,6 +151,14 @@ class Library(rootPath: String, configDir: String) {
     @Throws(Exception::class)
     suspend fun playlistWorks(playlist: Playlist, page: Int): WorksPage = request { api.playlistWorks(playlist.id, page) }
 
+    /**
+     * カード表示でプレイリストの顔にするカバー。サイトの並びは追加が新しい順なので、先頭の 1 件だけ取る。
+     * カードの数だけ呼ばれるので、失敗してもトーストは出さない（呼び出し側は無ければアイコンにする）。
+     */
+    @Throws(Exception::class)
+    suspend fun playlistCover(playlist: Playlist): String? =
+        if (playlist.worksCount == 0) null else withAuthRetry { api.playlistWorks(playlist.id, 1, pageSize = 1) }.works.firstOrNull()?.mainCoverUrl
+
     /** 自分のプレイリスト一覧。各要素の exist が「[work] が入っているか」。 */
     @Throws(Exception::class)
     suspend fun playlistsContaining(work: Work): List<Playlist> = request { api.playlistsContaining(work.id) }
