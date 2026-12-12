@@ -332,6 +332,8 @@ private struct TrackRow: View {
     let play: () -> Void
 
     @Environment(AppModel.self) private var app
+    @State private var confirmsDelete = false
+    @State private var deleteFailed = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -367,14 +369,22 @@ private struct TrackRow: View {
 
     @ViewBuilder private var downloadState: some View {
         let value = app.progress[track.id]
+        let _ = app.deletions // 削除は progress を動かさないので、これも読んで描き直させる
         if let value, value >= 0 {
             ProgressRing(value: Double(value))
                 .frame(width: 22, height: 22)
                 .accessibilityLabel(app.strings.downloading(Int(value * 100)))
         } else if app.library.localPath(work: work, track: track) != nil {
-            Image(systemName: "checkmark.circle.fill")
+            Button(app.strings.delete, systemImage: "checkmark.circle.fill") { confirmsDelete = true }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
                 .foregroundStyle(Palette.primary)
-                .accessibilityLabel(app.strings.downloaded)
+                .confirmationDialog(app.strings.deleteDownloadConfirm, isPresented: $confirmsDelete, titleVisibility: .visible) {
+                    Button(app.strings.delete, role: .destructive) {
+                        do { try app.library.deleteDownload(work: work, track: track) } catch { deleteFailed = true }
+                    }
+                }
+                .alert(app.strings.deleteFailed, isPresented: $deleteFailed) { Button(app.strings.close) {} }
         } else {
             Button(
                 value == nil ? app.strings.download : app.strings.retry,

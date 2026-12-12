@@ -1,6 +1,17 @@
 package net.reiga7953.otonaru.ui
 
 import androidx.compose.foundation.background
+import kotlinx.io.IOException
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,8 +38,11 @@ import coil3.compose.AsyncImage
 @Composable
 fun DownloadsScreen(library: Library, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
     val progress by library.progress.collectAsState()
-    // キューの増減（開始・完了）のときだけディスクを読み直す
-    val works = remember(progress.keys) { library.downloadedWorks() }
+    val deletions by library.deletions.collectAsState()
+    // キューの増減（開始・完了）と削除のときだけディスクを読み直す
+    val works = remember(progress.keys, deletions) { library.downloadedWorks() }
+    var deleting by remember { mutableStateOf<Work?>(null) }
+    deleting?.let { work -> DeleteDialog(LocalStrings.current.deleteWorkConfirm, { library.deleteWork(work) }, onDismiss = { deleting = null }) }
 
     if (works.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -49,8 +63,38 @@ fun DownloadsScreen(library: Library, onOpen: (Work) -> Unit, modifier: Modifier
                         modifier = Modifier.size(56.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant),
                     )
                 },
+                trailingContent = {
+                    IconButton(onClick = { deleting = work }) { Icon(Icons.Outlined.Delete, contentDescription = LocalStrings.current.delete) }
+                },
                 modifier = Modifier.clickable { onOpen(work) },
             )
         }
     }
+}
+
+/** 削除の確認。失敗（Windows で再生中のファイルなど）はダイアログに残して知らせる。 */
+@Composable
+internal fun DeleteDialog(message: String, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val s = LocalStrings.current
+    var failed by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(message)
+                if (failed) Text(s.deleteFailed, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                try {
+                    onDelete()
+                    onDismiss()
+                } catch (_: IOException) {
+                    failed = true
+                }
+            }) { Text(s.delete, color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
+    )
 }

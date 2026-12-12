@@ -1,11 +1,14 @@
 package net.reiga7953.otonaru.shared
 
+import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.files.SystemTemporaryDirectory
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlinx.io.writeString
 
 class LibraryTest {
     @Test
@@ -54,6 +57,28 @@ class LibraryTest {
         assertEquals("\$-tag:a\$", searchKeyword("\$-tag:a\$", null))
         assertEquals("\$-tag:a\$ 耳かき", searchKeyword("\$-tag:a\$", "耳かき"))
         assertEquals("耳かき", searchKeyword(" ", "耳かき"))
+    }
+
+    @Test
+    fun deletingTheLastTrackRemovesTheWork() {
+        val root = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}")
+        val library = Library(root.toString())
+        val work = Work(id = 1, title = "w")
+        val a = Track("1/1", "a.wav", "", "", "", 0.0, 0)
+        val b = Track("1/2", "b.wav", "sub", "", "", 0.0, 0)
+        val dir = Path(root, "1")
+        SystemFileSystem.createDirectories(Path(dir, "sub"))
+        SystemFileSystem.sink(Path(dir, "work.json")).buffered().use { it.writeString(AsmrJson.encodeToString(Work.serializer(), work)) }
+        listOf(Path(dir, "a.wav"), Path(dir, "sub", "b.wav")).forEach { SystemFileSystem.sink(it).close() }
+
+        library.deleteDownload(work, a)
+        assertEquals(null, library.localPath(work, a))
+        assertEquals(listOf(1), library.downloadedWorks().map { it.id })
+
+        library.deleteDownload(work, b)
+        assertEquals(emptyList(), library.downloadedWorks())
+        assertFalse(SystemFileSystem.exists(dir))
+        assertEquals(2, library.deletions.value)
     }
 
     @Test

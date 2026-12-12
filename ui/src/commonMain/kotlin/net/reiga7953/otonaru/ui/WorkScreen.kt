@@ -151,6 +151,11 @@ fun WorkScreen(
     }
 
     val list = tracks
+    val deletions by library.deletions.collectAsState()
+    // ダウンロードの完了（progress から外れる）と削除のときだけディスクを見直す
+    val downloaded = remember(list, progress.keys, deletions) {
+        list.orEmpty().filter { library.localPath(work, it) != null }.mapTo(HashSet()) { it.id }
+    }
     // 作品のフォルダー階層をたどる。戻る操作は、作品を閉じる前にまず上のフォルダーへ
     var path by remember(work.id) { mutableStateOf("") }
     val folder = list?.folder(path)
@@ -240,8 +245,9 @@ fun WorkScreen(
                             trailingContent = {
                                 DownloadState(
                                     value = progress[track.id],
-                                    downloaded = library.localPath(work, track) != null,
+                                    downloaded = track.id in downloaded,
                                     onDownload = { library.download(work, listOf(track)) },
+                                    onDelete = { library.deleteDownload(work, track) },
                                 )
                             },
                             colors = if (playing) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
@@ -431,11 +437,15 @@ private fun DetailRow(label: String, value: String) {
 }
 
 @Composable
-private fun DownloadState(value: Float?, downloaded: Boolean, onDownload: () -> Unit) {
+private fun DownloadState(value: Float?, downloaded: Boolean, onDownload: () -> Unit, onDelete: () -> Unit) {
     val s = LocalStrings.current
+    var confirm by remember { mutableStateOf(false) }
+    if (confirm) DeleteDialog(s.deleteDownloadConfirm, onDelete, onDismiss = { confirm = false })
     when {
         value != null && value >= 0f -> CircularProgressIndicator(progress = { value }, modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
-        downloaded -> Icon(Icons.Filled.DownloadDone, contentDescription = s.downloaded, tint = MaterialTheme.colorScheme.primary)
+        downloaded -> IconButton(onClick = { confirm = true }) {
+            Icon(Icons.Filled.DownloadDone, contentDescription = s.delete, tint = MaterialTheme.colorScheme.primary)
+        }
         else -> IconButton(onClick = onDownload) {
             if (value != null) Icon(Icons.Filled.ErrorOutline, contentDescription = s.downloadFailed, tint = MaterialTheme.colorScheme.error)
             else Icon(Icons.Filled.Download, contentDescription = s.download)

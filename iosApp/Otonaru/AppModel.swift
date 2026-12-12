@@ -16,6 +16,8 @@ final class AppModel {
     let library: Library
     /// ダウンロード中のトラック id → 0...1（失敗は -1）
     private(set) var progress: [String: Float] = [:]
+    /// 削除のたびに増える。削除は progress を動かさないので、画面はこれも見て読み直す
+    private(set) var deletions = 0
     private(set) var settings: Settings
     @ObservationIgnored private var stopWatching: [() -> Void] = []
 
@@ -45,6 +47,9 @@ final class AppModel {
         stopWatching = [
             library.watchProgress { [weak self] map in
                 MainActor.assumeIsolated { self?.progress = map.mapValues(\.floatValue) }
+            },
+            library.watchDeletions { [weak self] count in
+                MainActor.assumeIsolated { self?.deletions = count.intValue }
             },
             library.watchSettings { [weak self] settings in
                 MainActor.assumeIsolated { self?.settings = settings }
