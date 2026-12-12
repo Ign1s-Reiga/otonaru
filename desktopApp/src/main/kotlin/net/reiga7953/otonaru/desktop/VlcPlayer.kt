@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import uk.co.caprica.vlcj.factory.MediaPlayerFactory
 import uk.co.caprica.vlcj.player.base.MediaPlayer
 import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
+import java.io.File
 
 /** VLC (libvlc) で再生する。WAV / FLAC / MP3 / M4A をまとめて扱えるため採用。 */
 class VlcPlayer : AudioPlayer, AutoCloseable {
@@ -52,7 +53,8 @@ class VlcPlayer : AudioPlayer, AutoCloseable {
     override fun play(queue: List<QueueItem>, index: Int) {
         this.queue = queue
         this.index = index
-        mp.media().play(queue[index].uri)
+        val item = queue[index]
+        mp.media().play(item.fallbackUri?.takeIf { !File(item.uri).exists() } ?: item.uri)
         sync()
     }
 

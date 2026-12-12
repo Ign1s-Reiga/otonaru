@@ -163,8 +163,12 @@ fun WorkScreen(
     var path by remember(work.id) { mutableStateOf("") }
     val folder = list?.folder(path)
     PlatformBackHandler(enabled = folder?.parent != null) { path = folder?.parent.orEmpty() }
-    fun play(queue: List<Track>, index: Int) =
-        player.play(queue.map { QueueItem(it.id, it.title, work.name, work.mainCoverUrl, library.playbackUri(work, it)) }, index)
+    // キューは再生前に作るので、後でダウンロードを消しても流せるよう配信 URL を添える。
+    // 再生中のファイルを読み直すときに同じ中身になるよう、軽量版ではなく元の音質の URL にする
+    fun play(queue: List<Track>, index: Int) = player.play(queue.map { track ->
+        val fallback = track.streamUrl.takeIf { library.localPath(work, track) != null }
+        QueueItem(track.id, track.title, work.name, work.mainCoverUrl, library.playbackUri(work, track), fallback)
+    }, index)
     // トラック一覧が届いたら出すボタン。幅が広いときはヘッダーの中（タグの下）、狭いときはヘッダーの下に置く
     val actions: (@Composable () -> Unit)? = if (list == null) null else {
         {
