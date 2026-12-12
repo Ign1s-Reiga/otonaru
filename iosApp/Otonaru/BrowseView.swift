@@ -182,16 +182,39 @@ struct WorkCard: View {
 }
 
 /// 4:3 のカバー画像。読み込み中は MD3 の surfaceContainer で埋める。
+/// AsyncImage はスクロールで作り直されるたびに読み直して一瞬空になるので、表示した画像はメモリに残しておく。
 struct Cover: View {
     let url: String
+    @State private var loaded: UIImage?
 
     var body: some View {
         Palette.surfaceContainer
             .aspectRatio(4 / 3, contentMode: .fit)
             .overlay {
-                AsyncImage(url: URL(string: url)) { $0.resizable().scaledToFill() } placeholder: { EmptyView() }
+                if let image = loaded ?? CoverCache.images.object(forKey: url as NSString) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
             }
             .clipped()
             .accessibilityHidden(true)
+            .task(id: url) {
+                loaded = nil
+                guard CoverCache.images.object(forKey: url as NSString) == nil,
+                      let source = URL(string: url),
+                      let response = try? await URLSession.shared.data(from: source), // 元のデータは URLCache にも残る
+                      let image = await UIImage(data: response.0)?.byPreparingForDisplay() // 展開はメインスレッドの外で
+                else { return }
+                CoverCache.images.setObject(image, forKey: url as NSString, cost: image.cgImage.map { $0.bytesPerRow * $0.height } ?? response.0.count)
+                loaded = image
+            }
     }
+}
+
+private enum CoverCache {
+    /// 展開した大きさで 64MB まで。超えたりメモリが足りなくなったりしたら捨てる（URLCache から読み直せる）
+    static let images: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 64 << 20
+        return cache
+    }()
 }

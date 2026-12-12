@@ -58,6 +58,7 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     /** API の失敗（ログインを除く）とログインの期限切れ。画面はトースト（スナックバー・バナー）で知らせる。続けて失敗したら最後の 1 件だけ残す。 */
     val failures: SharedFlow<ApiFailure> = _failures.asSharedFlow()
     private val workJobs = MutableStateFlow<Map<Int, Job>>(emptyMap())
+    private val covers = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** 削除のたびに増える。削除は [progress] を動かさないので、画面はこれでも読み直す。 */
     val deletions: StateFlow<Int> = _deletions.asStateFlow()
@@ -180,10 +181,21 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     /**
      * カード表示でプレイリストの顔にするカバー。サイトの並びは追加が新しい順なので、先頭の 1 件だけ取る。
      * カードの数だけ呼ばれるので、失敗してもトーストは出さない（呼び出し側は無ければアイコンにする）。
+     * 一度取ったものは覚えておき、カードが画面の外に出て作り直されても取り直さない（作品数が変わったら取り直す）。
      */
     @Throws(Exception::class)
-    suspend fun playlistCover(playlist: Playlist): String? =
-        if (playlist.worksCount == 0) null else withAuthRetry { api.playlistWorks(playlist.id, 1, pageSize = 1) }.works.firstOrNull()?.mainCoverUrl
+    suspend fun playlistCover(playlist: Playlist): String? {
+        if (playlist.worksCount == 0) return null
+        cachedPlaylistCover(playlist)?.let { return it }
+        val url = withAuthRetry { api.playlistWorks(playlist.id, 1, pageSize = 1) }.works.firstOrNull()?.mainCoverUrl ?: return null
+        covers.update { it + (coverKey(playlist) to url) }
+        return url
+    }
+
+    /** 覚えているカバー（通信しない）。カードを作った最初の描画から出すのに使う。 */
+    fun cachedPlaylistCover(playlist: Playlist): String? = covers.value[coverKey(playlist)]
+
+    private fun coverKey(playlist: Playlist) = "${playlist.id}:${playlist.worksCount}"
 
     /** 自分のプレイリスト一覧。各要素の exist が「[work] が入っているか」。 */
     @Throws(Exception::class)
