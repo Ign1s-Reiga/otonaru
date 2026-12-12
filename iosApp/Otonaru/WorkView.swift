@@ -13,6 +13,7 @@ struct WorkView: View {
     @State private var showsDetails = false
     /// 自分の評価・感想・視聴進捗を含む作品情報（ログイン中だけ読む）
     @State private var review: Work?
+    @State private var progressError: String?
     /// 開いているフォルダー（作品ルートからの相対パス。ルートは ""）
     @State private var path = ""
     @State private var error: String?
@@ -79,27 +80,38 @@ struct WorkView: View {
                 }
                 if app.settings.userName != nil {
                     Button(app.strings.addToPlaylist, systemImage: "text.badge.plus") { showsPlaylists = true }
-                    // サイトの作品ページと同じ視聴進捗
-                    Menu {
-                        ForEach(ListenProgress.companion.all, id: \.self) { progress in
-                            Button { setProgress(progress) } label: {
-                                if review?.listenProgress == progress {
-                                    Label(app.strings.label(progress), systemImage: "checkmark")
-                                } else {
-                                    Text(app.strings.label(progress))
+                    // サイトの作品ページと同じ視聴進捗。読めていなければ、押したときに読み直す
+                    if review == nil {
+                        Button(app.strings.progress, systemImage: "headphones") {
+                            Task { await loadReview(showsError: true) }
+                        }
+                    } else {
+                        Menu {
+                            ForEach(ListenProgress.companion.all, id: \.self) { progress in
+                                Button { setProgress(progress) } label: {
+                                    if review?.listenProgress == progress {
+                                        Label(app.strings.label(progress), systemImage: "checkmark")
+                                    } else {
+                                        Text(app.strings.label(progress))
+                                    }
                                 }
                             }
+                        } label: {
+                            Label(app.strings.progress, systemImage: "headphones")
                         }
-                    } label: {
-                        Label(app.strings.progress, systemImage: "headphones")
                     }
-                    .disabled(review == nil)
                 }
             }
         }
         .task { await load() }
         .task(id: app.settings.userName) {
-            review = app.settings.userName == nil ? nil : try? await app.library.review(work: work)
+            review = nil
+            if app.settings.userName != nil { await loadReview(showsError: false) }
+        }
+        .alert(app.strings.progress, isPresented: Binding(get: { progressError != nil }, set: { if !$0 { progressError = nil } })) {
+            Button(app.strings.close) {}
+        } message: {
+            Text(progressError ?? "")
         }
         .sheet(isPresented: $showsPlaylists) { PlaylistPickerSheet(work: work) }
         .sheet(isPresented: $showsDetails) { WorkDetailsSheet(work: work) }
@@ -197,11 +209,23 @@ struct WorkView: View {
         }
     }
 
-    /// 付けられなければ表示を変えない（評価と感想は読んだ値をそのまま送り直す）
+    private func loadReview(showsError: Bool) async {
+        do {
+            review = try await app.library.review(work: work)
+        } catch {
+            if showsError { progressError = app.strings.progressLoadFailed }
+        }
+    }
+
+    /// 評価と感想は読んだ値をそのまま送り直す。失敗はアラートで知らせる
     private func setProgress(_ progress: ListenProgress) {
         guard let current = review else { return }
         Task {
-            if let next = try? await app.library.setProgress(review: current, progress: progress) { review = next }
+            do {
+                review = try await app.library.setProgress(review: current, progress: progress)
+            } catch {
+                progressError = app.strings.progressSaveFailed
+            }
         }
     }
 

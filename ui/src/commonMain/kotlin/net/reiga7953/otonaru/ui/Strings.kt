@@ -113,6 +113,8 @@ class Strings(
     val progressListened: String,
     val progressReplay: String,
     val progressPostponed: String,
+    val progressLoadFailed: String,
+    val progressSaveFailed: String,
 )
 
 val JaStrings = Strings(
@@ -217,6 +219,8 @@ val JaStrings = Strings(
     progressListened = "視聴済み",
     progressReplay = "もう一度",
     progressPostponed = "後で聴く",
+    progressLoadFailed = "視聴進捗を読み込めませんでした。もう一度押すと読み直します",
+    progressSaveFailed = "視聴進捗を更新できませんでした",
 )
 
 val EnStrings = Strings(
@@ -321,6 +325,8 @@ val EnStrings = Strings(
     progressListened = "Listened",
     progressReplay = "Replay",
     progressPostponed = "Postponed",
+    progressLoadFailed = "Could not load the progress. Tap again to retry",
+    progressSaveFailed = "Could not update the progress",
 )
 
 val ZhStrings = Strings(
@@ -425,6 +431,8 @@ val ZhStrings = Strings(
     progressListened = "听过",
     progressReplay = "重听",
     progressPostponed = "搁置",
+    progressLoadFailed = "无法读取收听进度。再次点击可重试",
+    progressSaveFailed = "无法更新收听进度",
 )
 
 fun stringsFor(language: Language): Strings = when (language) {
