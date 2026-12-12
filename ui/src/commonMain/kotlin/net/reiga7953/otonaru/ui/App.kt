@@ -87,9 +87,17 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(s) {
         library.failures.collect { failure ->
-            snackbar.showSnackbar(failure.status?.let { "${s.requestFailed} (HTTP $it)" } ?: s.requestFailed)
+            snackbar.showSnackbar(
+                when {
+                    failure.sessionExpired -> s.sessionExpired
+                    failure.status != null -> "${s.requestFailed} (HTTP ${failure.status})"
+                    else -> s.requestFailed
+                }
+            )
         }
     }
+    // 起動時にログインがまだ有効か確かめる（期限切れならログアウトし、上のスナックバーで知らせる）
+    LaunchedEffect(library) { library.checkSession() }
 
     fun selectTab(index: Int) {
         tab = index

@@ -19,8 +19,9 @@ final class AppModel {
     /// 削除のたびに増える。削除は progress を動かさないので、画面はこれも見て読み直す
     private(set) var deletions = 0
     private(set) var settings: Settings
-    /// API が失敗したときに数秒だけ出すバナーの文言
+    /// API が失敗したときに数秒だけ出すバナーの文言と SF Symbol
     private(set) var failureMessage: String?
+    private(set) var failureSymbol = "wifi.exclamationmark"
     @ObservationIgnored private var stopWatching: [() -> Void] = []
     @ObservationIgnored private var hideFailure: Task<Void, Never>?
 
@@ -61,11 +62,16 @@ final class AppModel {
                 MainActor.assumeIsolated { self?.showFailure(failure) }
             },
         ]
+        // 起動時にログインがまだ有効か確かめる（期限切れならログアウトし、バナーで知らせる）
+        Task { try? await library.checkSession() }
     }
 
     private func showFailure(_ failure: ApiFailure) {
-        let message = failure.status.map { "\(strings.requestFailed) (HTTP \($0.intValue))" } ?? strings.requestFailed
+        let message = failure.sessionExpired
+            ? strings.sessionExpired
+            : failure.status.map { "\(strings.requestFailed) (HTTP \($0.intValue))" } ?? strings.requestFailed
         failureMessage = message
+        failureSymbol = failure.sessionExpired ? "person.crop.circle.badge.exclamationmark" : "wifi.exclamationmark"
         AccessibilityNotification.Announcement(message).post()
         hideFailure?.cancel()
         hideFailure = Task {

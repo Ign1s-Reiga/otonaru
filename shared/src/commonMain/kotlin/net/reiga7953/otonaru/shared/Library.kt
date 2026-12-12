@@ -36,12 +36,12 @@ import kotlinx.io.writeString
  * 保存レイアウト: `<root>/<workId>/{work.json, tracks.json, <フォルダ>/<ファイル>}`。
  * 設定は他アプリから読めない場所に置けるよう `<configDir>/settings.json` に分ける。
  */
-class Library(rootPath: String, configDir: String) {
+class Library internal constructor(rootPath: String, configDir: String, private val api: AsmrApi) {
+    constructor(rootPath: String, configDir: String) : this(rootPath, configDir, AsmrApi())
     constructor(rootPath: String) : this(rootPath, rootPath)
 
     private val root = Path(rootPath)
     private val settingsFile = Path(configDir, SETTINGS_FILE_NAME)
-    private val api = AsmrApi()
     // 音声は数百 MB になるので、HTTP キャッシュ付きの API 用クライアントとは分ける（キャッシュがメモリに溜め込まないように）
     private val downloader = SegmentedDownloader(HttpClient { install(HttpTimeout) { connectTimeoutMillis = 15_000 } })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -55,7 +55,7 @@ class Library(rootPath: String, configDir: String) {
     private val _deletions = MutableStateFlow(0)
     private val _failures = MutableSharedFlow<ApiFailure>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    /** API の失敗（ログインを除く）。画面はトースト（スナックバー・バナー）で知らせる。続けて失敗したら最後の 1 件だけ残す。 */
+    /** API の失敗（ログインを除く）とログインの期限切れ。画面はトースト（スナックバー・バナー）で知らせる。続けて失敗したら最後の 1 件だけ残す。 */
     val failures: SharedFlow<ApiFailure> = _failures.asSharedFlow()
     private val workJobs = MutableStateFlow<Map<Int, Job>>(emptyMap())
 
@@ -93,6 +93,30 @@ class Library(rootPath: String, configDir: String) {
 
     fun logout() = updateSettings { it.copy(userName = null, token = null) }
 
+    /**
+     * 起動時に呼ぶ。保存したトークンがもう使えなければログアウトし、[failures] で知らせる。
+     * 通信できないときはそのまま（オフラインでもログインしたままにする）。
+     */
+    @Throws(Exception::class)
+    suspend fun checkSession() {
+        val token = api.token ?: return
+        val valid = try {
+            api.sessionValid()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return
+        }
+        // 確かめている間にログインし直していたら、新しいトークンは消さない
+        if (!valid && api.token == token) expire()
+    }
+
+    /** トークンが拒否された。ログアウトし、もう一度ログインするようトーストで知らせる。 */
+    private fun expire() {
+        logout()
+        _failures.tryEmit(ApiFailure(HttpStatusCode.Unauthorized.value, sessionExpired = true))
+    }
+
     /** 失敗を [failures] に流してから投げ直す。トークンが拒否されたらログアウトし、匿名でやり直す。 */
     private suspend fun <T> request(block: suspend () -> T): T = reporting { withAuthRetry(block) }
 
@@ -101,7 +125,9 @@ class Library(rootPath: String, configDir: String) {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        _failures.tryEmit(ApiFailure((e as? ResponseException)?.response?.status?.value))
+        val status = (e as? ResponseException)?.response?.status?.value
+        // 401 はログインが要るということ。期限切れの知らせかログインを促す画面で伝わるので、トーストを重ねない
+        if (status != HttpStatusCode.Unauthorized.value) _failures.tryEmit(ApiFailure(status))
         throw e
     }
 
@@ -110,7 +136,7 @@ class Library(rootPath: String, configDir: String) {
         block()
     } catch (e: ClientRequestException) {
         if (e.response.status != HttpStatusCode.Unauthorized || api.token == null) throw e
-        logout()
+        expire()
         block()
     }
 
@@ -306,8 +332,8 @@ class Library(rootPath: String, configDir: String) {
     }
 }
 
-/** API の失敗。[status] は HTTP ステータス（応答が無かったときは null）。 */
-data class ApiFailure(val status: Int?)
+/** API の失敗。[status] は HTTP ステータス（応答が無かったときは null）。[sessionExpired] はトークンが拒否されてログアウトしたとき。 */
+data class ApiFailure(val status: Int?, val sessionExpired: Boolean = false)
 
 /** サイトと同じく、グローバルフィルターを検索キーワードの前に付ける。どちらも空なら通常の一覧（null）。 */
 internal fun searchKeyword(filter: String, keyword: String?): String? =
