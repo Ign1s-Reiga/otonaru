@@ -125,8 +125,9 @@ class AsmrApi(
         }
     }
 
-    suspend fun playlistWorks(id: String, page: Int): WorksPage =
-        client.get(url("get-playlist-works", "id" to id, "page" to page, "pageSize" to WORKS_PAGE_SIZE)) { auth() }.body()
+    /** 追加が新しい順。 */
+    suspend fun playlistWorks(id: String, page: Int, pageSize: Int = WORKS_PAGE_SIZE): WorksPage =
+        client.get(url("get-playlist-works", "id" to id, "page" to page, "pageSize" to pageSize)) { auth() }.body()
 
     /** 自分のプレイリストを、[workId] が入っているか（exist）付きで返す。追加先を選ぶ画面用なので、1 ページに収まらなくても全部読む。 */
     suspend fun playlistsContaining(workId: Int): List<Playlist> = buildList {

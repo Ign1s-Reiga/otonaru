@@ -1,6 +1,11 @@
 package net.reiga7953.otonaru.ui
 
 import androidx.compose.foundation.clickable
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.background
 import net.reiga7953.otonaru.shared.Pagination
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -122,7 +127,7 @@ fun PlaylistsScreen(library: Library, onOpen: (Playlist) -> Unit, modifier: Modi
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(list.size, key = { list[it].id }) {
-                            PlaylistCard(list[it], onClick = { onOpen(list[it]) })
+                            PlaylistCard(library, list[it], onClick = { onOpen(list[it]) })
                             LoadMoreAt(it)
                         }
                     }
@@ -228,12 +233,29 @@ private fun LayoutToggle(cards: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
+/** 一番新しく追加された作品のカバーを顔にする。空のプレイリストや読めなかったときはアイコン。 */
 @Composable
-private fun PlaylistCard(playlist: Playlist, onClick: () -> Unit) {
+private fun PlaylistCard(library: Library, playlist: Playlist, onClick: () -> Unit) {
     val s = LocalStrings.current
+    val cover by produceState<String?>(null, playlist.id, playlist.worksCount) {
+        value = try {
+            library.playlistCover(playlist)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
     ElevatedCard(onClick = onClick) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(playlist.icon(), contentDescription = null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
+        Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            val url = cover
+            if (url != null) {
+                AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                Icon(playlist.icon(), contentDescription = null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(s.name(playlist), style = MaterialTheme.typography.titleMedium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(s.worksCount(playlist.worksCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

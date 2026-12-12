@@ -130,27 +130,42 @@ struct PlaylistsView: View {
     }
 }
 
-/// カード表示のときの 1 枚。
+/// カード表示のときの 1 枚。一番新しく追加された作品のカバーを顔にし、空のプレイリストや読めなかったときはアイコンにする。
 private struct PlaylistCard: View {
     let playlist: Playlist
     @Environment(AppModel.self) private var app
+    @State private var cover: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: playlist.symbol)
-                .font(.title2)
-                .foregroundStyle(Palette.primary)
-            Text(app.strings.name(playlist))
-                .font(.headline)
-                .lineLimit(2, reservesSpace: true)
-            Text(app.strings.worksCount(playlist.worksCount))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if let cover {
+                    Cover(url: cover)
+                } else {
+                    Palette.primaryContainer
+                        .aspectRatio(4 / 3, contentMode: .fit)
+                        .overlay {
+                            Image(systemName: playlist.symbol)
+                                .font(.title)
+                                .foregroundStyle(Palette.primary)
+                        }
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(app.strings.name(playlist))
+                    .font(.headline)
+                    .lineLimit(2, reservesSpace: true)
+                Text(app.strings.worksCount(playlist.worksCount))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(12)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(Palette.surfaceContainer, in: .rect(cornerRadius: 16))
+        .background(Palette.surfaceContainer)
+        .clipShape(.rect(cornerRadius: 16))
         .contentShape(.rect(cornerRadius: 16))
+        .task(id: playlist.id) { cover = try? await app.library.playlistCover(playlist: playlist) }
     }
 }
 
