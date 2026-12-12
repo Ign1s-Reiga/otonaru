@@ -115,26 +115,37 @@ fun WorkScreen(
     // 視聴進捗（ログイン中だけ）。サイトと同じく作品情報を取り直して、今の進捗と評価・感想を得る
     val scope = rememberCoroutineScope()
     var review by remember(work.id) { mutableStateOf<Work?>(null) }
+    var progressError by remember(work.id) { mutableStateOf<String?>(null) }
+    var progressMenu by remember(work.id) { mutableStateOf(false) }
+    // 失敗はボタンの下に出す。読めていなくてもボタンは押せて、押せば読み直す
+    suspend fun loadReview(): Boolean = try {
+        review = library.review(work)
+        progressError = null
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        progressError = s.progressLoadFailed
+        false
+    }
     LaunchedEffect(work.id, settings.userName) {
         review = null
-        if (settings.userName == null) return@LaunchedEffect
-        try {
-            review = library.review(work)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // 読めなければ進捗ボタンを押せないままにする（作品ページ自体は使える）
-        }
+        progressError = null
+        if (settings.userName != null) loadReview()
+    }
+    fun openProgressMenu() {
+        if (review != null) progressMenu = true else scope.launch { progressMenu = loadReview() }
     }
     fun setProgress(progress: ListenProgress) {
         val current = review ?: return
         scope.launch {
             try {
                 review = library.setProgress(current, progress)
+                progressError = null
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // 付けられなければボタンの表示を変えない
+                progressError = s.progressSaveFailed
             }
         }
     }
@@ -149,38 +160,40 @@ fun WorkScreen(
     // トラック一覧が届いたら出すボタン。幅が広いときはヘッダーの中（タグの下）、狭いときはヘッダーの下に置く
     val actions: (@Composable () -> Unit)? = if (list == null) null else {
         {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // 開いているフォルダーの音声を流す（フォルダーしか無い階層では作品全体）
-                Button(onClick = { play(folder?.tracks.orEmpty().ifEmpty { list }, 0) }, enabled = list.isNotEmpty()) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                    Text(s.play)
-                }
-                OutlinedButton(onClick = { library.download(work, list) }, enabled = list.isNotEmpty()) {
-                    Icon(Icons.Filled.Download, contentDescription = null)
-                    Text(s.downloadAll)
-                }
-                if (settings.userName != null) {
-                    OutlinedButton(onClick = { showPlaylists = true }) {
-                        Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
-                        Text(s.addToPlaylist)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // 開いているフォルダーの音声を流す（フォルダーしか無い階層では作品全体）
+                    Button(onClick = { play(folder?.tracks.orEmpty().ifEmpty { list }, 0) }, enabled = list.isNotEmpty()) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                        Text(s.play)
                     }
-                    Box {
-                        var open by remember { mutableStateOf(false) }
-                        OutlinedButton(onClick = { open = true }, enabled = review != null) {
-                            Icon(Icons.Filled.Headphones, contentDescription = null)
-                            Text(review?.listenProgress?.let { s.label(it) } ?: s.progress)
+                    OutlinedButton(onClick = { library.download(work, list) }, enabled = list.isNotEmpty()) {
+                        Icon(Icons.Filled.Download, contentDescription = null)
+                        Text(s.downloadAll)
+                    }
+                    if (settings.userName != null) {
+                        OutlinedButton(onClick = { showPlaylists = true }) {
+                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
+                            Text(s.addToPlaylist)
                         }
-                        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                            ListenProgress.entries.forEach { progress ->
-                                DropdownMenuItem(
-                                    text = { Text(s.label(progress)) },
-                                    onClick = { open = false; setProgress(progress) },
-                                    leadingIcon = { if (review?.listenProgress == progress) Icon(Icons.Filled.Check, contentDescription = null) },
-                                )
+                        Box {
+                            OutlinedButton(onClick = ::openProgressMenu) {
+                                Icon(Icons.Filled.Headphones, contentDescription = null)
+                                Text(review?.listenProgress?.let { s.label(it) } ?: s.progress)
+                            }
+                            DropdownMenu(expanded = progressMenu, onDismissRequest = { progressMenu = false }) {
+                                ListenProgress.entries.forEach { progress ->
+                                    DropdownMenuItem(
+                                        text = { Text(s.label(progress)) },
+                                        onClick = { progressMenu = false; setProgress(progress) },
+                                        leadingIcon = { if (review?.listenProgress == progress) Icon(Icons.Filled.Check, contentDescription = null) },
+                                    )
+                                }
                             }
                         }
                     }
                 }
+                progressError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         }
     }

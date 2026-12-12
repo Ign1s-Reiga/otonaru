@@ -29,6 +29,7 @@ struct Strings {
     let subtitleLabel, yes, no: String
     let parentFolder: String
     let progress, history, progressMarked, progressListening, progressListened, progressReplay, progressPostponed: String
+    let progressLoadFailed, progressSaveFailed: String
 
     static let ja = Strings(
         home: "ホーム", downloads: "ダウンロード", settings: "設定", search: "検索",
@@ -62,7 +63,8 @@ struct Strings {
         workDetails: "作品詳細", workNumber: "作品番号", circle: "サークル", voiceActors: "声優", releaseDate: "発売日", addedDate: "登録日", durationLabel: "再生時間", priceLabel: "価格", sales: "販売数", ratingLabel: "評価", reviewCount: "コメント数", ageRating: "年齢指定", ageGeneral: "全年齢", ageR15: "R-15", ageAdult: "R-18", subtitles: "字幕あり", otherLanguages: "他の言語版", openDlsite: "DLsite で見る",
         subtitleLabel: "字幕", yes: "あり", no: "なし",
         parentFolder: "上のフォルダーへ",
-        progress: "視聴進捗", history: "履歴", progressMarked: "聴きたい", progressListening: "視聴中", progressListened: "視聴済み", progressReplay: "もう一度", progressPostponed: "後で聴く"
+        progress: "視聴進捗", history: "履歴", progressMarked: "聴きたい", progressListening: "視聴中", progressListened: "視聴済み", progressReplay: "もう一度", progressPostponed: "後で聴く",
+        progressLoadFailed: "視聴進捗を読み込めませんでした。もう一度押すと読み直します", progressSaveFailed: "視聴進捗を更新できませんでした"
     )
 
     static let en = Strings(
@@ -97,7 +99,8 @@ struct Strings {
         workDetails: "Work details", workNumber: "Work ID", circle: "Circle", voiceActors: "Voice actors", releaseDate: "Release date", addedDate: "Added", durationLabel: "Duration", priceLabel: "Price", sales: "Sales", ratingLabel: "Rating", reviewCount: "Comments", ageRating: "Age rating", ageGeneral: "All ages", ageR15: "R-15", ageAdult: "R-18", subtitles: "Subtitles", otherLanguages: "Other languages", openDlsite: "Open on DLsite",
         subtitleLabel: "Subtitles", yes: "Yes", no: "No",
         parentFolder: "Up one folder",
-        progress: "Progress", history: "History", progressMarked: "Want to listen", progressListening: "Listening", progressListened: "Listened", progressReplay: "Replay", progressPostponed: "Postponed"
+        progress: "Progress", history: "History", progressMarked: "Want to listen", progressListening: "Listening", progressListened: "Listened", progressReplay: "Replay", progressPostponed: "Postponed",
+        progressLoadFailed: "Could not load the progress. Tap again to retry", progressSaveFailed: "Could not update the progress"
     )
 
     static let zh = Strings(
@@ -132,7 +135,8 @@ struct Strings {
         workDetails: "作品详情", workNumber: "作品编号", circle: "社团", voiceActors: "声优", releaseDate: "发售日", addedDate: "收录日", durationLabel: "时长", priceLabel: "价格", sales: "售出", ratingLabel: "评分", reviewCount: "评论数", ageRating: "年龄分级", ageGeneral: "全年龄", ageR15: "R-15", ageAdult: "R-18", subtitles: "带字幕", otherLanguages: "其他语言版本", openDlsite: "在 DLsite 查看",
         subtitleLabel: "字幕", yes: "有", no: "无",
         parentFolder: "返回上一级",
-        progress: "收听进度", history: "历史", progressMarked: "想听", progressListening: "在听", progressListened: "听过", progressReplay: "重听", progressPostponed: "搁置"
+        progress: "收听进度", history: "历史", progressMarked: "想听", progressListening: "在听", progressListened: "听过", progressReplay: "重听", progressPostponed: "搁置",
+        progressLoadFailed: "无法读取收听进度。再次点击可重试", progressSaveFailed: "无法更新收听进度"
     )
 
     static func of(_ language: Language) -> Strings {

@@ -105,7 +105,7 @@ class Library(rootPath: String, configDir: String) {
      */
     @Throws(Exception::class)
     suspend fun setProgress(review: Work, progress: ListenProgress): Work {
-        api.putReview(review.id, review.userRating, review.reviewText, progress.key)
+        withAuthRetry { api.putReview(review.id, review.userRating, review.reviewText, progress.key) }
         return review.copy(progress = progress.key)
     }
 
