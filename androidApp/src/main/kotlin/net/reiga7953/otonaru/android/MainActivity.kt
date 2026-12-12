@@ -12,14 +12,12 @@ import net.reiga7953.otonaru.shared.ThemeMode
 import net.reiga7953.otonaru.ui.OtonaruApp
 
 class MainActivity : ComponentActivity() {
-    private lateinit var player: AndroidPlayer
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        player = AndroidPlayer(this)
-        val library = (application as OtonaruApplication).library
-        setContent { OtonaruApp(library, player) }
+        val app = application as OtonaruApplication
+        val library = app.library
+        setContent { OtonaruApp(library, app.player, app.sleepTimer) }
         // アプリ内でテーマを固定したときもステータスバーの文字色を合わせる。
         // ナビゲーションバーは既定のままにする（透明にすると Android 8.0 の 3 ボタンが背景に埋もれる）
         lifecycleScope.launch {
@@ -32,10 +30,5 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style)
             }
         }
-    }
-
-    override fun onDestroy() {
-        player.close()
-        super.onDestroy()
     }
 }

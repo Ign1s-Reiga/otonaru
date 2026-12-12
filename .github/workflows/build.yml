@@ -32,7 +32,7 @@ jobs:
             echo "::error::ANDROID_KEYSTORE_BASE64 が未設定のため、リリース APK を固定鍵で署名できません"
             exit 1
           fi
-      - run: ./gradlew :shared:jvmTest :androidApp:assembleRelease
+      - run: ./gradlew :shared:jvmTest :ui:jvmTest :androidApp:assembleRelease
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       - uses: actions/upload-artifact@v7

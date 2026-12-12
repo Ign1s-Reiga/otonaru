@@ -31,6 +31,8 @@ struct Strings {
     let progressLoadFailed: String
     let delete, deleteDownloadConfirm, deleteWorkConfirm, deleteFailed: String
     let requestFailed: String
+    let sleepTimer, sleepOff, sleepEndOfTrack: String
+    let sleepMinutes: (Int) -> String
 
     static let ja = Strings(
         home: "ホーム", downloads: "ダウンロード", settings: "設定", search: "検索",
@@ -66,7 +68,9 @@ struct Strings {
         progress: "視聴進捗", history: "履歴", progressMarked: "聴きたい", progressListening: "視聴中", progressListened: "視聴済み", progressReplay: "もう一度", progressPostponed: "後で聴く",
         progressLoadFailed: "視聴進捗を読み込めませんでした。もう一度押すと読み直します",
         delete: "削除", deleteDownloadConfirm: "このファイルを端末から削除しますか？", deleteWorkConfirm: "この作品のダウンロード済みファイルをすべて削除しますか？", deleteFailed: "削除できませんでした。再生中のファイルは消せないことがあります",
-        requestFailed: "通信に失敗しました"
+        requestFailed: "通信に失敗しました",
+        sleepTimer: "スリープタイマー", sleepOff: "オフ", sleepEndOfTrack: "この曲の終わりまで",
+        sleepMinutes: { "\($0) 分" }
     )
 
     static let en = Strings(
@@ -103,7 +107,9 @@ struct Strings {
         progress: "Progress", history: "History", progressMarked: "Want to listen", progressListening: "Listening", progressListened: "Listened", progressReplay: "Replay", progressPostponed: "Postponed",
         progressLoadFailed: "Could not load the progress. Tap again to retry",
         delete: "Delete", deleteDownloadConfirm: "Delete this file from this device?", deleteWorkConfirm: "Delete all downloaded files of this work?", deleteFailed: "Couldn't delete. A file that is playing may not be deletable.",
-        requestFailed: "Request failed"
+        requestFailed: "Request failed",
+        sleepTimer: "Sleep timer", sleepOff: "Off", sleepEndOfTrack: "End of track",
+        sleepMinutes: { "\($0) min" }
     )
 
     static let zh = Strings(
@@ -140,7 +146,9 @@ struct Strings {
         progress: "收听进度", history: "历史", progressMarked: "想听", progressListening: "在听", progressListened: "听过", progressReplay: "重听", progressPostponed: "搁置",
         progressLoadFailed: "无法读取收听进度。再次点击可重试",
         delete: "删除", deleteDownloadConfirm: "要从此设备删除此文件吗？", deleteWorkConfirm: "要删除此作品的所有已下载文件吗？", deleteFailed: "无法删除。正在播放的文件可能无法删除。",
-        requestFailed: "请求失败"
+        requestFailed: "请求失败",
+        sleepTimer: "睡眠定时", sleepOff: "关闭", sleepEndOfTrack: "播放完本曲",
+        sleepMinutes: { "\($0) 分钟" }
     )
 
     static func of(_ language: Language) -> Strings {

@@ -23,6 +23,15 @@ final class PlayerModel {
     private(set) var duration: Double = 0
     var current: Item? { queue.indices.contains(index) ? queue[index] : nil }
 
+    enum Sleep: Equatable {
+        case at(Date)
+        case endOfTrack
+    }
+
+    /// スリープタイマー。nil は止まっている
+    private(set) var sleep: Sleep?
+    @ObservationIgnored private var sleepTask: Task<Void, Never>?
+
     @ObservationIgnored private let player = AVPlayer()
     @ObservationIgnored private var observers: [Any] = []
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
@@ -40,7 +49,7 @@ final class PlayerModel {
         observers.append(NotificationCenter.default.addObserver(
             forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.next() }
+            MainActor.assumeIsolated { self?.trackEnded() }
         })
         // 電話などの割り込みでも状態がずれないよう、再生状態は AVPlayer から読む
         statusObservation = player.observe(\.timeControlStatus) { [weak self] player, _ in
@@ -70,6 +79,35 @@ final class PlayerModel {
         if position > 3 || index == 0 { seek(to: 0) } else { load(index - 1) }
     }
 
+    /// 決めた時間がたったら止める。バックグラウンド再生中もアプリは動き続けるので、そのまま待てる
+    func startSleepTimer(minutes: Int) {
+        sleepTask?.cancel()
+        sleep = .at(.now.addingTimeInterval(Double(minutes) * 60))
+        sleepTask = Task {
+            try? await Task.sleep(for: .seconds(minutes * 60))
+            guard !Task.isCancelled else { return }
+            player.pause()
+            sleep = nil
+        }
+    }
+
+    func sleepAtEndOfTrack() {
+        sleepTask?.cancel()
+        sleep = .endOfTrack
+    }
+
+    func cancelSleep() {
+        sleepTask?.cancel()
+        sleep = nil
+    }
+
+    /// 曲の終わり。スリープタイマーが「この曲の終わりまで」なら、次の曲を出すだけで流さない
+    private func trackEnded() {
+        guard sleep == .endOfTrack else { return next() }
+        sleep = nil
+        if index + 1 < queue.count { load(index + 1, autoplay: false) }
+    }
+
     func seek(to seconds: Double) {
         position = seconds
         player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) { [weak self] _ in
@@ -82,7 +120,7 @@ final class PlayerModel {
         player.play()
     }
 
-    private func load(_ newIndex: Int) {
+    private func load(_ newIndex: Int, autoplay: Bool = true) {
         index = newIndex
         guard let item = current else { return }
         position = 0
@@ -90,7 +128,7 @@ final class PlayerModel {
         artwork = nil
         let missing = item.url.isFileURL && !FileManager.default.fileExists(atPath: item.url.path(percentEncoded: false))
         player.replaceCurrentItem(with: AVPlayerItem(url: missing ? item.fallbackURL ?? item.url : item.url))
-        resume()
+        if autoplay { resume() }
         updateNowPlaying()
         loadArtwork(for: item)
     }

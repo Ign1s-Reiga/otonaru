@@ -12,10 +12,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import kotlinx.coroutines.MainScope
 import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.shared.settingsDir
 import net.reiga7953.otonaru.ui.OtonaruApp
 import net.reiga7953.otonaru.ui.OtonaruTheme
+import net.reiga7953.otonaru.ui.SleepTimer
 import net.reiga7953.otonaru.ui.stringsFor
 import org.jetbrains.skia.Image
 import java.io.File
@@ -33,6 +35,7 @@ fun main() {
     val configDir = if (mac) settingsDir(File(home, ".config/otonaru").absolutePath, preferred) else preferred
     val library = Library(File(home, "Music/otonaru").absolutePath, configDir)
     val player = runCatching { VlcPlayer() }
+    val sleepTimer = player.map { SleepTimer(it, MainScope()) }
     val icon = BitmapPainter(Image.makeFromEncoded(ClassLoader.getSystemResourceAsStream("icon.png")!!.readBytes()).toComposeImageBitmap())
 
     application {
@@ -43,7 +46,7 @@ fun main() {
             state = rememberWindowState(width = 1100.dp, height = 780.dp),
         ) {
             player.fold(
-                onSuccess = { OtonaruApp(library, it) },
+                onSuccess = { OtonaruApp(library, it, sleepTimer.getOrThrow()) },
                 onFailure = {
                     OtonaruTheme {
                         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
