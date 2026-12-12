@@ -43,7 +43,11 @@ class PlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+            // アプリ（Application）が持つコントローラーが繋がったままだと、stopSelf してもサービスと通知が残る
+            (application as OtonaruApplication).player.disconnect()
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
