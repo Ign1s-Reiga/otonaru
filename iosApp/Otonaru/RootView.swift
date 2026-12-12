@@ -26,6 +26,19 @@ struct RootView: View {
         .sheet(isPresented: $showsPlayer) {
             NowPlayingView()
         }
+        // iOS にトーストは無いので、システムの通知バナーのように上からガラスのカプセルを数秒だけ出す
+        .overlay(alignment: .top) {
+            if let message = app.failureMessage {
+                Label(message, systemImage: "wifi.exclamationmark")
+                    .font(.subheadline.weight(.medium))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: app.failureMessage)
     }
 
     private var tabs: some View {
