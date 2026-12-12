@@ -124,6 +124,7 @@ class Strings(
     val sleepOff: String,
     val sleepEndOfTrack: String,
     val sleepMinutes: (Int) -> String,
+    val sessionExpired: String,
 )
 
 val JaStrings = Strings(
@@ -239,6 +240,7 @@ val JaStrings = Strings(
     sleepOff = "オフ",
     sleepEndOfTrack = "この曲の終わりまで",
     sleepMinutes = { "$it 分" },
+    sessionExpired = "ログインの有効期限が切れました。もう一度ログインしてください",
 )
 
 val EnStrings = Strings(
@@ -354,6 +356,7 @@ val EnStrings = Strings(
     sleepOff = "Off",
     sleepEndOfTrack = "End of track",
     sleepMinutes = { "$it min" },
+    sessionExpired = "Your login has expired. Please log in again.",
 )
 
 val ZhStrings = Strings(
@@ -469,6 +472,7 @@ val ZhStrings = Strings(
     sleepOff = "关闭",
     sleepEndOfTrack = "播放完本曲",
     sleepMinutes = { "$it 分钟" },
+    sessionExpired = "登录已过期，请重新登录",
 )
 
 fun stringsFor(language: Language): Strings = when (language) {

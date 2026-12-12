@@ -85,6 +85,13 @@ class AsmrApi(
         throw LoginException(reason, e.response.status.value)
     }
 
+    /** 付けているトークンがまだ使えるか（サイトと同じ GET /api/auth/me）。拒否されたら false、通信の失敗は投げる。 */
+    suspend fun sessionValid(): Boolean = try {
+        client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "auth", "me") }.buildString()) { auth() }.body<MeResponse>().user.loggedIn
+    } catch (e: ClientRequestException) {
+        if (e.response.status == HttpStatusCode.Unauthorized) false else throw e
+    }
+
     suspend fun works(page: Int = 1, order: Order = Order.NEWEST, keyword: String? = null): WorksPage {
         val url = URLBuilder(baseUrl).apply {
             if (keyword.isNullOrBlank()) appendPathSegments("api", "works")
@@ -183,6 +190,12 @@ private class LoginRequest(val name: String, val password: String)
 
 @Serializable
 private class LoginResponse(val token: String)
+
+@Serializable
+private class MeResponse(val user: MeUser)
+
+@Serializable
+private class MeUser(val loggedIn: Boolean = false)
 
 @Serializable
 private class CreatePlaylistRequest(

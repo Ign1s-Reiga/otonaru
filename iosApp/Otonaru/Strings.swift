@@ -33,6 +33,7 @@ struct Strings {
     let requestFailed: String
     let sleepTimer, sleepOff, sleepEndOfTrack: String
     let sleepMinutes: (Int) -> String
+    let sessionExpired: String
 
     static let ja = Strings(
         home: "ホーム", downloads: "ダウンロード", settings: "設定", search: "検索",
@@ -70,7 +71,8 @@ struct Strings {
         delete: "削除", deleteDownloadConfirm: "このファイルを端末から削除しますか？", deleteWorkConfirm: "この作品のダウンロード済みファイルをすべて削除しますか？", deleteFailed: "削除できませんでした。再生中のファイルは消せないことがあります",
         requestFailed: "通信に失敗しました",
         sleepTimer: "スリープタイマー", sleepOff: "オフ", sleepEndOfTrack: "この曲の終わりまで",
-        sleepMinutes: { "\($0) 分" }
+        sleepMinutes: { "\($0) 分" },
+        sessionExpired: "ログインの有効期限が切れました。もう一度ログインしてください"
     )
 
     static let en = Strings(
@@ -109,7 +111,8 @@ struct Strings {
         delete: "Delete", deleteDownloadConfirm: "Delete this file from this device?", deleteWorkConfirm: "Delete all downloaded files of this work?", deleteFailed: "Couldn't delete. A file that is playing may not be deletable.",
         requestFailed: "Request failed",
         sleepTimer: "Sleep timer", sleepOff: "Off", sleepEndOfTrack: "End of track",
-        sleepMinutes: { "\($0) min" }
+        sleepMinutes: { "\($0) min" },
+        sessionExpired: "Your login has expired. Please log in again."
     )
 
     static let zh = Strings(
@@ -148,7 +151,8 @@ struct Strings {
         delete: "删除", deleteDownloadConfirm: "要从此设备删除此文件吗？", deleteWorkConfirm: "要删除此作品的所有已下载文件吗？", deleteFailed: "无法删除。正在播放的文件可能无法删除。",
         requestFailed: "请求失败",
         sleepTimer: "睡眠定时", sleepOff: "关闭", sleepEndOfTrack: "播放完本曲",
-        sleepMinutes: { "\($0) 分钟" }
+        sleepMinutes: { "\($0) 分钟" },
+        sessionExpired: "登录已过期，请重新登录"
     )
 
     static func of(_ language: Language) -> Strings {
