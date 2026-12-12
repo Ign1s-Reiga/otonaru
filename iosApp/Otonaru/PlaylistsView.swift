@@ -115,6 +115,7 @@ struct PlaylistsView: View {
             playlists = result.playlists
             pagination = result.pagination
             error = nil
+            loadMoreFailed = false // 1 ページ目からやり直したので、前の次ページの失敗は消す（1 ページに収まると loadMore が呼ばれず残り続ける）
         } catch {
             self.error = error.localizedDescription
         }
