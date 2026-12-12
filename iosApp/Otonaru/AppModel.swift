@@ -47,6 +47,7 @@ final class AppModel {
             preferredDir: URL.applicationSupportDirectory.appending(path: "otonaru", directoryHint: .isDirectory).path(percentEncoded: false)
         )
         library = Library(rootPath: downloads, configDir: config)
+        library.largePages = true // 一覧は下まで来たら足していくので、1 回で多めに取る
         settings = library.settings.value as! Settings
         stopWatching = [
             library.watchProgress { [weak self] map in
