@@ -144,8 +144,13 @@ class PlaylistApiTest {
         client = HttpClient(MockEngine { req ->
             requests += "${req.method.value} ${req.url.encodedPath}?${req.url.encodedQuery} ${(req.body as? io.ktor.http.content.TextContent)?.text.orEmpty()}"
             when (req.url.encodedPath) {
+                // 1 ページ 2 件・全 3 件として、2 ページに分けて返す
                 "/api/playlist/get-work-exist-status-in-my-playlists" -> respond(
-                    """{"playlists":[{"id":"p1","name":"__SYS_PLAYLIST_MARKED","works_count":3,"exist":true,"extra":1},{"id":"p2","name":"夜","works_count":0,"exist":false}],"pagination":{"currentPage":1,"pageSize":100,"totalCount":2}}""",
+                    if (req.url.parameters["page"] == "1") {
+                        """{"playlists":[{"id":"p1","name":"__SYS_PLAYLIST_MARKED","works_count":3,"exist":true,"extra":1},{"id":"p2","name":"夜","works_count":0,"exist":false}],"pagination":{"currentPage":1,"pageSize":2,"totalCount":3}}"""
+                    } else {
+                        """{"playlists":[{"id":"p3","name":"朝","works_count":1,"exist":true}],"pagination":{"currentPage":2,"pageSize":2,"totalCount":3}}"""
+                    },
                     HttpStatusCode.OK, json,
                 )
                 else -> respond("{}", HttpStatusCode.OK, json)
@@ -157,13 +162,20 @@ class PlaylistApiTest {
     ).apply { token = "t" }
 
     @Test
-    fun parsesPlaylistsWithExistFlag() = runTest {
-        val page = api.playlistsContaining(42)
+    fun readsEveryPageOfPlaylistsWithExistFlag() = runTest {
+        val playlists = api.playlistsContaining(42)
 
-        assertEquals(listOf(true, false), page.playlists.map { it.exist })
-        assertEquals(true, page.playlists[0].isSystem)
-        assertEquals(3, page.playlists[0].worksCount)
-        assertEquals("GET /api/playlist/get-work-exist-status-in-my-playlists?workID=42&page=1&pageSize=100&version=2 ", requests.single())
+        assertEquals(listOf("p1", "p2", "p3"), playlists.map { it.id })
+        assertEquals(listOf(true, false, true), playlists.map { it.exist })
+        assertEquals(true, playlists[0].isSystem)
+        assertEquals(3, playlists[0].worksCount)
+        assertEquals(
+            listOf(
+                "GET /api/playlist/get-work-exist-status-in-my-playlists?workID=42&page=1&pageSize=96&version=2 ",
+                "GET /api/playlist/get-work-exist-status-in-my-playlists?workID=42&page=2&pageSize=96&version=2 ",
+            ),
+            requests,
+        )
     }
 
     @Test

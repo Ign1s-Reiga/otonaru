@@ -146,14 +146,14 @@ class Library(rootPath: String, configDir: String) {
     // --- プレイリスト（asmr.one アカウントと同期。要ログイン） ---
 
     @Throws(Exception::class)
-    suspend fun playlists(): List<Playlist> = request { api.playlists(1).playlists }
+    suspend fun playlists(page: Int): PlaylistsPage = request { api.playlists(page) }
 
     @Throws(Exception::class)
     suspend fun playlistWorks(playlist: Playlist, page: Int): WorksPage = request { api.playlistWorks(playlist.id, page) }
 
     /** 自分のプレイリスト一覧。各要素の exist が「[work] が入っているか」。 */
     @Throws(Exception::class)
-    suspend fun playlistsContaining(work: Work): List<Playlist> = request { api.playlistsContaining(work.id).playlists }
+    suspend fun playlistsContaining(work: Work): List<Playlist> = request { api.playlistsContaining(work.id) }
 
     @Throws(Exception::class)
     suspend fun createPlaylist(name: String) = request { api.createPlaylist(name.trim(), settings.value.language.tagKey) }
