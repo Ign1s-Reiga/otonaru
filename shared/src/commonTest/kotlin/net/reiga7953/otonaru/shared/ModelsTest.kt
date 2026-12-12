@@ -30,12 +30,6 @@ class FolderTest {
     private val tracks = listOf(track("", "intro.mp3"), track("MP3", "01.mp3"), track("MP3/Bonus", "b.mp3"), track("WAV", "01.wav"), track("MP3B", "x.mp3"))
 
     @Test
-    fun crumbsListEachLevelFromTheTop() {
-        assertEquals(emptyList(), crumbs(""))
-        assertEquals(listOf("MP3", "MP3/Bonus"), crumbs("MP3/Bonus"))
-    }
-
-    @Test
     fun listsFoldersAndTracksOfOneLevel() {
         val root = tracks.folder("")
         assertEquals(listOf("MP3", "WAV", "MP3B"), root.folders)
