@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import kotlinx.io.IOException
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -74,9 +76,11 @@ fun DownloadsScreen(library: Library, onOpen: (Work) -> Unit, modifier: Modifier
 
 /** 削除の確認。失敗（Windows で再生中のファイルなど）はダイアログに残して知らせる。 */
 @Composable
-internal fun DeleteDialog(message: String, onDelete: () -> Unit, onDismiss: () -> Unit) {
+internal fun DeleteDialog(message: String, onDelete: suspend () -> Unit, onDismiss: () -> Unit) {
     val s = LocalStrings.current
+    val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         text = {
@@ -86,12 +90,18 @@ internal fun DeleteDialog(message: String, onDelete: () -> Unit, onDismiss: () -
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                try {
-                    onDelete()
-                    onDismiss()
-                } catch (_: IOException) {
-                    failed = true
+            // 作品の削除はダウンロードが止まるのを待つので、その間は押せなくする
+            TextButton(enabled = !deleting, onClick = {
+                deleting = true
+                scope.launch {
+                    try {
+                        onDelete()
+                        onDismiss()
+                    } catch (_: IOException) {
+                        failed = true
+                    } finally {
+                        deleting = false
+                    }
                 }
             }) { Text(s.delete, color = MaterialTheme.colorScheme.error) }
         },
