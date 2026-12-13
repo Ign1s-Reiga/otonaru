@@ -12,7 +12,7 @@ struct PlaylistsView: View {
     @State private var showsCreate = false
     @State private var newName = ""
     @State private var loadedFor: String?
-    /// 1 ページ目を読み直した回数。Library が覚えたカバーを捨てるので、画面に残っているカードもこれで取り直す
+    /// 引っ張って更新した回数。そのとき Library が覚えたカバーを捨てるので、画面に残っているカードもこれで取り直す
     @State private var reloads = 0
 
     var body: some View {
@@ -58,7 +58,7 @@ struct PlaylistsView: View {
                 .overlay {
                     if playlists.isEmpty { ContentUnavailableView(s.noPlaylists, systemImage: "music.note.list") }
                 }
-                .refreshable { await load() }
+                .refreshable { await load(refresh: true) }
             } else if let error {
                 ContentUnavailableView {
                     Label(s.loadFailed, systemImage: "wifi.exclamationmark")
@@ -111,13 +111,16 @@ struct PlaylistsView: View {
             .frame(maxWidth: .infinity)
     }
 
-    private func load() async {
+    private func load(refresh: Bool = false) async {
         do {
             let result = try await app.library.playlists(page: 1)
             playlists = result.playlists
             pagination = result.pagination
             error = nil
-            reloads += 1
+            if refresh {
+                app.library.forgetPlaylistCovers()
+                reloads += 1
+            }
             loadMoreFailed = false // 1 ページ目からやり直したので、前の次ページの失敗は消す（1 ページに収まると loadMore が呼ばれず残り続ける）
         } catch {
             self.error = error.localizedDescription

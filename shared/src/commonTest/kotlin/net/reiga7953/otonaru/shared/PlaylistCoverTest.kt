@@ -8,6 +8,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemTemporaryDirectory
@@ -18,14 +20,15 @@ import kotlin.test.assertNull
 
 class PlaylistCoverTest {
     private var requests = 0
+    private var started: CompletableDeferred<Unit>? = null
+    private var gate: CompletableDeferred<Unit>? = null
 
     private val library = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString().let { dir ->
         Library(dir, dir, AsmrApi(
-            client = HttpClient(MockEngine { request ->
-                if (request.url.encodedPath.endsWith("get-playlists")) {
-                    return@MockEngine respond("""{"playlists":[]}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
-                }
+            client = HttpClient(MockEngine {
                 requests++
+                started?.complete(Unit)
+                gate?.await()
                 respond(
                     """{"works":[{"id":1,"title":"t","mainCoverUrl":"https://example.com/$requests.jpg"}],"pagination":{"currentPage":1,"pageSize":1,"totalCount":3}}""",
                     HttpStatusCode.OK,
@@ -54,15 +57,28 @@ class PlaylistCoverTest {
     }
 
     @Test
-    fun reloadingTheFirstPageForgetsCovers() = runTest {
+    fun forgettingCoversFetchesThemAgain() = runTest {
         val playlist = Playlist(id = "p", name = "n", worksCount = 3)
         library.playlistCover(playlist)
 
-        // 作品数が同じでも先頭の作品は入れ替わりうるので、一覧を読み直したら取り直す
-        library.playlists(2)
-        assertEquals("https://example.com/1.jpg", library.cachedPlaylistCover(playlist))
-        library.playlists(1)
+        // 作品数が同じでも先頭の作品は入れ替わりうるので、引っ張って更新したら取り直す
+        library.forgetPlaylistCovers()
         assertNull(library.cachedPlaylistCover(playlist))
         assertEquals("https://example.com/2.jpg", library.playlistCover(playlist))
+        assertEquals("https://example.com/2.jpg", library.cachedPlaylistCover(playlist))
+    }
+
+    @Test
+    fun fetchStartedBeforeForgettingIsNotRemembered() = runTest {
+        val playlist = Playlist(id = "p", name = "n", worksCount = 3)
+        started = CompletableDeferred()
+        gate = CompletableDeferred()
+        val fetch = async { library.playlistCover(playlist) }
+        started!!.await()
+
+        library.forgetPlaylistCovers()
+        gate!!.complete(Unit)
+        assertEquals("https://example.com/1.jpg", fetch.await())
+        assertNull(library.cachedPlaylistCover(playlist))
     }
 }

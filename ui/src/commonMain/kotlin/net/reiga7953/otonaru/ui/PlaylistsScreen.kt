@@ -179,7 +179,7 @@ private class PlaylistsModel(private val library: Library, private val scope: Co
     var moreFailed by mutableStateOf(false)
         private set
 
-    /** ページを読み直した回数。Library が覚えたカバーを捨てるので、画面に残っているカードもこれで取り直す。 */
+    /** 引っ張って更新した回数。そのとき Library が覚えたカバーを捨てるので、画面に残っているカードもこれで取り直す。 */
     var reloads by mutableStateOf(0)
         private set
     private var loading = false
@@ -194,7 +194,10 @@ private class PlaylistsModel(private val library: Library, private val scope: Co
                 pagination = result.pagination
                 error = null
                 moreFailed = false
-                if (!append) reloads++
+                if (refreshing) {
+                    library.forgetPlaylistCovers()
+                    reloads++
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
