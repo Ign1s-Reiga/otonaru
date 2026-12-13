@@ -64,9 +64,12 @@ struct RootView: View {
     private func tabContent<Content: View>(_ key: TabKey, @ViewBuilder _ content: () -> Content) -> some View {
         NavigationStack(path: Binding(get: { paths[key] ?? NavigationPath() }, set: { paths[key] = $0 })) {
             content()
-                // どのタブのどの深さでも作品ページを開けるよう、根元で 1 回だけ登録する
+                // どのタブのどの深さでも開けるよう、根元で 1 回だけ登録する
                 .navigationDestination(for: Work.self) { WorkView(work: $0) }
+                .navigationDestination(for: SearchQuery.self) { SearchResultsView(query: $0) }
         }
+        // タブの中の画面送りはすべてこの path に積む（item で出す画面と混ざると、プレイヤーから積んだときに重なり方が崩れる）
+        .environment(\.push, PushAction { paths[key, default: NavigationPath()].append($0) })
         .background(SidebarOverlap())
         .safeAreaInset(edge: .bottom) {
             if !isPhone, player.current != nil {
@@ -88,6 +91,17 @@ struct RootView: View {
             paths[tab, default: NavigationPath()].append(work)
         }
     }
+}
+
+/// 今のタブの画面に積む。ボタンの中から画面を開くときに使う（List の行では NavigationLink が行全体のリンクになるため）
+struct PushAction {
+    let push: (any Hashable) -> Void
+
+    func callAsFunction(_ value: any Hashable) { push(value) }
+}
+
+extension EnvironmentValues {
+    @Entry var push = PushAction { _ in }
 }
 
 private enum TabKey: Hashable {
