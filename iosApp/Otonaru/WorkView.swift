@@ -10,6 +10,8 @@ struct WorkView: View {
     @State private var tracks: [Track]?
     @State private var showsPlaylists = false
     @State private var search: SearchQuery?
+    /// 押した別言語版。作品情報が届いたらその作品ページを開く
+    @State private var edition: Work?
     @State private var showsDetails = false
     /// 自分の評価・感想・視聴進捗を含む作品情報（ログイン中だけ読む）
     @State private var review: Work?
@@ -64,6 +66,7 @@ struct WorkView: View {
             }
         }
         .navigationDestination(item: $search) { SearchResultsView(query: $0) }
+        .navigationDestination(item: $edition) { WorkView(work: $0) }
         .navigationTitle(work.sourceId)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -165,7 +168,8 @@ struct WorkView: View {
                         if let age { InfoLabel(text: age) }
                         if work.hasSubtitle { InfoLabel(text: app.strings.subtitles) }
                         ForEach(work.otherEditions, id: \.id) { edition in
-                            Button { search = SearchQuery(title: edition.lang, keyword: edition.sourceId) } label: {
+                            // 失敗はバナーで知らせる（Library.failures）
+                            Button { Task { self.edition = try? await app.library.work(id: edition.id) } } label: {
                                 Label(edition.lang, systemImage: "character.bubble").font(.subheadline)
                             }
                             .buttonStyle(.borderless)

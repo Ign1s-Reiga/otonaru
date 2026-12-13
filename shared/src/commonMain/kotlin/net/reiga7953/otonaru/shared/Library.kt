@@ -167,6 +167,10 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     @Throws(Exception::class)
     suspend fun review(work: Work): Work = request { api.work(work.id) }
 
+    /** id だけ分かっている作品（別言語版など）を開くための作品情報。 */
+    @Throws(Exception::class)
+    suspend fun work(id: Int): Work = request { api.work(id) }
+
     /**
      * 視聴進捗を付ける。サイトと同じく評価と感想も一緒に送るので、[review] で読んだ値をそのまま送り直す。
      * 付け直した作品情報（進捗を入れたもの）を返す。

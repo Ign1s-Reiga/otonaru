@@ -35,6 +35,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.shared.Playlist
 import net.reiga7953.otonaru.shared.ThemeMode
@@ -104,6 +107,19 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
         stack.clear()
     }
     fun openWork(work: Work) = stack.add(Route.WorkRoute(work))
+    // id だけ分かっている作品は、作品情報が届いてから開く。届くまでの連打で同じ作品を積まない（失敗はスナックバー）
+    var opening by remember { mutableStateOf<Job?>(null) }
+    fun openWorkById(id: Int) {
+        if (opening?.isActive == true) return
+        opening = scope.launch {
+            try {
+                openWork(library.work(id))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
     fun openPlaylist(playlist: Playlist) = stack.add(
         Route.PlaylistRoute(playlist, BrowseModel(scope) { page, _, _ -> library.playlistWorks(playlist, page) })
     )
@@ -158,7 +174,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when (val top = stack.lastOrNull()) {
-            is Route.WorkRoute -> WorkScreen(top.work, library, player, state, modifier, onSearch = ::openSearch)
+            is Route.WorkRoute -> WorkScreen(top.work, library, player, state, modifier, onSearch = ::openSearch, onOpenWork = ::openWorkById)
             is Route.PlaylistRoute -> PlaylistScreen(top.model, onOpen = ::openWork, modifier)
             is Route.SearchRoute -> SearchResultsScreen(top.model, onOpen = ::openWork, modifier)
             null -> when (tab) {

@@ -92,6 +92,8 @@ fun WorkScreen(
     modifier: Modifier = Modifier,
     /** タグ・CV・サークルを押したとき。title は画面上部の表示、keyword は検索条件。 */
     onSearch: (title: String, keyword: String) -> Unit,
+    /** 別言語版を押したとき。その作品のページを開く。 */
+    onOpenWork: (id: Int) -> Unit,
 ) {
     var tracks by remember(work.id) { mutableStateOf<List<Track>?>(null) }
     var error by remember(work.id) { mutableStateOf<String?>(null) }
@@ -208,7 +210,7 @@ fun WorkScreen(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= WIDE_WIDTH
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-            item { WorkHeader(work, onSearch, wide, actions) }
+            item { WorkHeader(work, onSearch, onOpenWork, wide, actions) }
             val failure = error
             when {
                 list != null && folder != null -> {
@@ -276,7 +278,7 @@ private val WIDE_WIDTH = 720.dp
 private val WIDE_COVER_WIDTH = 360.dp
 
 @Composable
-private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit, wide: Boolean, actions: (@Composable () -> Unit)?) {
+private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit, onOpenWork: (Int) -> Unit, wide: Boolean, actions: (@Composable () -> Unit)?) {
     Box(Modifier.padding(16.dp)) {
         val cover = @Composable { modifier: Modifier ->
             AsyncImage(
@@ -295,7 +297,7 @@ private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit, wide: Boo
                     Modifier.weight(1f).heightIn(min = WIDE_COVER_WIDTH * 3 / 4),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    WorkInfo(work, onSearch)
+                    WorkInfo(work, onSearch, onOpenWork)
                     // ボタンは押しやすさのため上下に 4dp の余白を持つので、その分下げて見た目の下端をカバーにそろえる
                     if (actions != null) Box(Modifier.padding(top = 16.dp).offset(y = 4.dp)) { actions() }
                 }
@@ -303,7 +305,7 @@ private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit, wide: Boo
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 cover(Modifier.widthIn(max = 480.dp).fillMaxWidth())
-                WorkInfo(work, onSearch)
+                WorkInfo(work, onSearch, onOpenWork)
             }
         }
     }
@@ -311,7 +313,7 @@ private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit, wide: Boo
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WorkInfo(work: Work, onSearch: (String, String) -> Unit, modifier: Modifier = Modifier) {
+private fun WorkInfo(work: Work, onSearch: (String, String) -> Unit, onOpenWork: (Int) -> Unit, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val language = s.language
     var showDetails by remember { mutableStateOf(false) }
@@ -335,7 +337,7 @@ private fun WorkInfo(work: Work, onSearch: (String, String) -> Unit, modifier: M
             if (work.hasSubtitle) InfoLabel(s.subtitles)
             work.otherEditions.forEach { edition ->
                 AssistChip(
-                    onClick = { onSearch(edition.lang, edition.sourceId) },
+                    onClick = { onOpenWork(edition.id) },
                     label = { Text(edition.lang) },
                     leadingIcon = { Icon(Icons.Filled.Translate, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
                 )
