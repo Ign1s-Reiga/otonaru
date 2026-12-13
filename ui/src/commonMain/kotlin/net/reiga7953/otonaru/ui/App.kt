@@ -42,7 +42,6 @@ import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.shared.Playlist
 import net.reiga7953.otonaru.shared.ThemeMode
 import net.reiga7953.otonaru.shared.Work
-import kotlinx.coroutines.launch
 
 @Composable
 fun OtonaruApp(library: Library, player: AudioPlayer, sleepTimer: SleepTimer) {
