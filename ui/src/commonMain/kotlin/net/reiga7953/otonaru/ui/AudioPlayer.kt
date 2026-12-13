@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * uri は http(s) URL かローカルファイルの絶対パス。
  * fallbackUri は uri がローカルファイルのときだけ付ける配信 URL で、再生までにそのファイルが消されていたらこちらを流す。
+ * workId はプレイヤー画面から作品ページを開くのに使う。
  */
 data class QueueItem(
     val id: String,
@@ -13,6 +14,7 @@ data class QueueItem(
     val artworkUrl: String,
     val uri: String,
     val fallbackUri: String? = null,
+    val workId: Int? = null,
 )
 
 data class PlayerState(

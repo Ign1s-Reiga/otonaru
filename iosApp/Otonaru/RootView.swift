@@ -9,6 +9,9 @@ struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(PlayerModel.self) private var player
     @State private var showsPlayer = false
+    @State private var tab = TabKey.section(.home)
+    /// タブごとの画面の積み重ね。プレイヤーから作品ページを開くとき、今のタブに積む
+    @State private var paths: [TabKey: NavigationPath] = [:]
 
     var body: some View {
         Group {
@@ -24,7 +27,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showsPlayer) {
-            NowPlayingView()
+            NowPlayingView(openWork: openWork)
         }
         // iOS にトーストは無いので、システムの通知バナーのように上からガラスのカプセルを数秒だけ出す
         .overlay(alignment: .top) {
@@ -42,14 +45,14 @@ struct RootView: View {
     }
 
     private var tabs: some View {
-        TabView {
+        TabView(selection: $tab) {
             ForEach(Section.allCases, id: \.self) { section in
-                Tab(section.title(app.strings), systemImage: section.symbol) {
-                    tabContent { section.content }
+                Tab(section.title(app.strings), systemImage: section.symbol, value: TabKey.section(section)) {
+                    tabContent(.section(section)) { section.content }
                 }
             }
-            Tab(role: .search) {
-                tabContent { SearchView() }
+            Tab(value: TabKey.search, role: .search) {
+                tabContent(.search) { SearchView() }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -57,20 +60,38 @@ struct RootView: View {
 
     /// 各タブの中身。上部タブバーの iPad では、ミニプレーヤーを画面下にガラスのカプセルで浮かせ、その分をここで空ける
     /// （TabView 全体に付けると、各タブの中身まで余白が届くとは限らず、リストの最後がカプセルの下に隠れうる）
-    private func tabContent<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        NavigationStack { content() }
-            .background(SidebarOverlap())
-            .safeAreaInset(edge: .bottom) {
-                if !isPhone, player.current != nil {
-                    MiniPlayer { showsPlayer = true }
-                        .padding(.vertical, 10)
-                        .glassEffect(.regular.interactive(), in: .capsule)
-                        .padding(.horizontal)
-                        .padding(.bottom, 8)
-                        .frame(maxWidth: 560)
-                }
+    private func tabContent<Content: View>(_ key: TabKey, @ViewBuilder _ content: () -> Content) -> some View {
+        NavigationStack(path: Binding(get: { paths[key] ?? NavigationPath() }, set: { paths[key] = $0 })) {
+            content()
+                // どのタブのどの深さでも作品ページを開けるよう、根元で 1 回だけ登録する
+                .navigationDestination(for: Work.self) { WorkView(work: $0) }
+        }
+        .background(SidebarOverlap())
+        .safeAreaInset(edge: .bottom) {
+            if !isPhone, player.current != nil {
+                MiniPlayer { showsPlayer = true }
+                    .padding(.vertical, 10)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .padding(.horizontal)
+                    .padding(.bottom, 8)
+                    .frame(maxWidth: 560)
             }
+        }
     }
+
+    private func openWork(_ id: Int32) {
+        showsPlayer = false
+        // 失敗はバナーで知らせる（Library.failures）
+        Task {
+            guard let work = try? await app.library.work(id: id) else { return }
+            paths[tab, default: NavigationPath()].append(work)
+        }
+    }
+}
+
+private enum TabKey: Hashable {
+    case section(Section)
+    case search
 }
 
 private enum Section: CaseIterable, Hashable {

@@ -3,6 +3,7 @@ package net.reiga7953.otonaru.android
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -26,6 +27,9 @@ private fun Uri.withStreamFallback(fallback: String?): Uri =
     if (fallback == null) this else buildUpon().appendQueryParameter(STREAM_FALLBACK, fallback).build()
 
 internal const val STREAM_FALLBACK = "stream_fallback"
+
+/** MediaMetadata の extras に入れる作品 id。Activity を作り直しても、再生中の作品ページを開けるように。 */
+private const val WORK_ID = "work_id"
 
 /** PlaybackService の MediaSession に繋ぐ MediaController。Activity が消えても再生はサービス側で続く。 */
 class AndroidPlayer(private val context: Context) : AudioPlayer {
@@ -83,6 +87,7 @@ class AndroidPlayer(private val context: Context) : AudioPlayer {
                 artist = it.mediaMetadata.artist?.toString().orEmpty(),
                 artworkUrl = it.mediaMetadata.artworkUri?.toString().orEmpty(),
                 uri = it.localConfiguration?.uri?.toString().orEmpty(),
+                workId = it.mediaMetadata.extras?.takeIf { e -> e.containsKey(WORK_ID) }?.getInt(WORK_ID),
             )
         }
         _state.value = PlayerState(item, c.isPlaying, c.currentPosition, c.duration.coerceAtLeast(0))
@@ -120,6 +125,7 @@ class AndroidPlayer(private val context: Context) : AudioPlayer {
                 .setTitle(title)
                 .setArtist(artist)
                 .setArtworkUri(Uri.parse(artworkUrl))
+                .setExtras(workId?.let { Bundle().apply { putInt(WORK_ID, it) } })
                 .build()
         )
         .build()

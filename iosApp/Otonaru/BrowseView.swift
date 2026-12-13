@@ -150,7 +150,6 @@ struct WorkGrid: View {
         }
         .task { if works.isEmpty { await loadMore() } }
         .refreshable { await reload() }
-        .navigationDestination(for: Work.self) { WorkView(work: $0) }
     }
 
     @ViewBuilder private var footer: some View {
