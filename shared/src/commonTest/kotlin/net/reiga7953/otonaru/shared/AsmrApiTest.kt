@@ -153,6 +153,11 @@ class PlaylistApiTest {
                     },
                     HttpStatusCode.OK, json,
                 )
+                // 1 ページ 1 件・全 2 件
+                "/api/playlist/get-playlists" -> {
+                    val page = req.url.parameters["page"]
+                    respond("""{"playlists":[{"id":"p$page","name":"n"}],"pagination":{"currentPage":$page,"pageSize":1,"totalCount":2}}""", HttpStatusCode.OK, json)
+                }
                 else -> respond("{}", HttpStatusCode.OK, json)
             }
         }) {
@@ -190,5 +195,24 @@ class PlaylistApiTest {
             ),
             requests,
         )
+    }
+
+    @Test
+    fun readsEveryPageOfOwnedPlaylists() = runTest {
+        assertEquals(listOf("p1", "p2"), api.ownedPlaylists().map { it.id })
+        assertEquals(
+            listOf(
+                "GET /api/playlist/get-playlists?page=1&pageSize=96&filterBy=owned ",
+                "GET /api/playlist/get-playlists?page=2&pageSize=96&filterBy=owned ",
+            ),
+            requests,
+        )
+    }
+
+    @Test
+    fun addsSeveralWorksInOneRequest() = runTest {
+        api.addToPlaylist("p2", listOf(42, 43, 44))
+
+        assertEquals(listOf("""POST /api/playlist/add-works-to-playlist? {"id":"p2","works":[42,43,44]}"""), requests)
     }
 }

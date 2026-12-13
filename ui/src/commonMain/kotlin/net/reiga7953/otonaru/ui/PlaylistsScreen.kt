@@ -292,6 +292,71 @@ private fun PlaylistCard(library: Library, playlist: Playlist, reloads: Int, onC
 fun PlaylistScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) =
     WorksGrid(model, onOpen, modifier.fillMaxSize())
 
+/** 検索結果から選んだ作品の追加先を選ぶ。押したプレイリストに 1 回の要求でまとめて追加し、[onAdded] を呼ぶ。 */
+@Composable
+fun AddToPlaylistDialog(library: Library, works: List<Work>, onDismiss: () -> Unit, onAdded: (Playlist) -> Unit) {
+    val s = LocalStrings.current
+    val scope = rememberCoroutineScope()
+    var playlists by remember { mutableStateOf<List<Playlist>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        try {
+            playlists = library.ownedPlaylists()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message ?: e.toString()
+        }
+    }
+
+    fun add(playlist: Playlist) {
+        if (adding) return
+        adding = true
+        error = null
+        scope.launch {
+            try {
+                library.addToPlaylist(playlist, works)
+                onAdded(playlist)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: e.toString()
+            } finally {
+                adding = false
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(s.addToPlaylist) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(s.selectedCount(works.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val list = playlists
+                when {
+                    list == null -> if (error == null) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                    list.isEmpty() -> Text(s.noPlaylists)
+                    else -> LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                        items(list, key = { it.id }) { playlist ->
+                            ListItem(
+                                headlineContent = { Text(s.name(playlist), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                supportingContent = { Text(s.worksCount(playlist.worksCount)) },
+                                leadingContent = { Icon(playlist.icon(), contentDescription = null) },
+                                modifier = Modifier.clickable(enabled = !adding) { add(playlist) },
+                            )
+                        }
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
+    )
+}
+
 /** 作品詳細から開く。チェックの付け外しでその場でプレイリストに追加・削除し、新規作成もできる。 */
 @Composable
 fun PlaylistPickerDialog(library: Library, work: Work, onDismiss: () -> Unit) {

@@ -1,6 +1,21 @@
 package net.reiga7953.otonaru.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material3.Button
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import net.reiga7953.otonaru.shared.Library
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,6 +100,24 @@ class BrowseModel(
     var started by mutableStateOf(autoLoad)
         private set
 
+    /** プレイリストにまとめて追加する作品（選んだ順）。null は選んでいないとき。検索し直しても残し、別の検索結果からも足せる。 */
+    var selection by mutableStateOf<List<Work>?>(null)
+        private set
+
+    fun startSelecting() {
+        selection = emptyList()
+    }
+
+    fun stopSelecting() {
+        selection = null
+    }
+
+    /** 選んでいなければ、この作品を選んで選び始める。 */
+    fun toggleSelected(work: Work) {
+        val current = selection.orEmpty()
+        selection = if (current.any { it.id == work.id }) current.filter { it.id != work.id } else current + work
+    }
+
     init {
         loadMore()
     }
@@ -137,11 +170,32 @@ fun BrowseScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier 
     }
 }
 
-/** 検索タブ：検索欄 + 並び順 + 結果。何か検索するまでは案内だけ出す。 */
+/**
+ * 検索タブ：検索欄 + 並び順 + 結果。何か検索するまでは案内だけ出す。
+ * ログイン中は結果を選んで（長押しか「選択」）プレイリストにまとめて追加できる。追加できたら [onMessage] で知らせる。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
+fun SearchScreen(model: BrowseModel, library: Library, onOpen: (Work) -> Unit, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
+    val settings by library.settings.collectAsState()
+    val loggedIn = settings.userName != null
+    val selection = model.selection
+    var picking by remember { mutableStateOf(false) }
+    LaunchedEffect(loggedIn) { if (!loggedIn) model.stopSelecting() }
+    PlatformBackHandler(enabled = selection != null) { model.stopSelecting() }
+    if (picking && selection != null) {
+        AddToPlaylistDialog(
+            library,
+            selection,
+            onDismiss = { picking = false },
+            onAdded = { playlist ->
+                picking = false
+                model.stopSelecting()
+                onMessage(s.addedToPlaylist(selection.size, s.name(playlist)))
+            },
+        )
+    }
     Column(modifier.fillMaxSize()) {
         Surface(
             shape = SearchBarDefaults.inputFieldShape,
@@ -166,8 +220,21 @@ fun SearchScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier 
             )
         }
         if (model.started) {
-            OrderChips(model)
-            WorksGrid(model, onOpen)
+            if (selection != null) {
+                SelectionBar(selection.size, onCancel = model::stopSelecting, onAdd = { picking = true })
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { OrderChips(model) }
+                    if (loggedIn) {
+                        TextButton(onClick = model::startSelecting, Modifier.padding(end = 8.dp)) {
+                            Icon(Icons.Filled.Checklist, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(s.select)
+                        }
+                    }
+                }
+            }
+            WorksGrid(model, onOpen, selectable = loggedIn)
         } else {
             Column(
                 Modifier.fillMaxSize().padding(32.dp),
@@ -178,6 +245,21 @@ fun SearchScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier 
                 Text(s.searchWorks, style = MaterialTheme.typography.titleMedium)
                 Text(s.searchHint, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+}
+
+/** 選んでいる間、並び順の代わりに出す。件数と、追加・やめる。 */
+@Composable
+private fun SelectionBar(count: Int, onCancel: () -> Unit, onAdd: () -> Unit) {
+    val s = LocalStrings.current
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, contentDescription = s.cancel) }
+        Text(s.selectedCount(count), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Button(onClick = onAdd, enabled = count > 0) {
+            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(s.addToPlaylist)
         }
     }
 }
@@ -200,9 +282,9 @@ private fun OrderChips(model: BrowseModel) {
     }
 }
 
-/** 作品カードのグリッド。末尾が見えたら次のページを読む。 */
+/** 作品カードのグリッド。末尾が見えたら次のページを読む。[selectable] なら長押しで選べ、選んでいる間は押すと選ぶ。 */
 @Composable
-fun WorksGrid(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
+fun WorksGrid(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier, selectable: Boolean = false) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(168.dp),
         state = model.grid,
@@ -211,7 +293,15 @@ fun WorksGrid(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = M
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier,
     ) {
-        items(model.works, key = { it.id }) { WorkCard(it, onClick = { onOpen(it) }) }
+        items(model.works, key = { it.id }) { work ->
+            val selection = model.selection
+            WorkCard(
+                work,
+                onClick = { if (selection != null) model.toggleSelected(work) else onOpen(work) },
+                onLongClick = if (selectable) ({ model.toggleSelected(work) }) else null,
+                selected = selection?.any { it.id == work.id },
+            )
+        }
         item(span = { GridItemSpan(maxLineSpan) }) { Footer(model) }
     }
 }
@@ -234,15 +324,34 @@ private fun Footer(model: BrowseModel) {
     }
 }
 
+/** [selected] は選んでいる間だけ true / false で、右上に印を出す（null は選んでいないとき）。 */
 @Composable
-fun WorkCard(work: Work, onClick: () -> Unit) {
-    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        AsyncImage(
-            model = work.mainCoverUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(MaterialTheme.colorScheme.surfaceVariant),
-        )
+fun WorkCard(work: Work, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, selected: Boolean? = null) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected == true) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        modifier = Modifier.clip(CardDefaults.shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .semantics { if (selected != null) this.selected = selected },
+    ) {
+        Box {
+            AsyncImage(
+                model = work.mainCoverUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            if (selected != null) {
+                Icon(
+                    if (selected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                    contentDescription = null,
+                    tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                        .background(MaterialTheme.colorScheme.surface, CircleShape),
+                )
+            }
+        }
         Column(Modifier.padding(12.dp)) {
             Text(work.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
