@@ -7,11 +7,9 @@ struct WorkView: View {
     @Environment(AppModel.self) private var app
     @Environment(PlayerModel.self) private var player
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.push) private var push
     @State private var tracks: [Track]?
     @State private var showsPlaylists = false
-    @State private var search: SearchQuery?
-    /// 押した別言語版。作品情報が届いたらその作品ページを開く
-    @State private var edition: Work?
     @State private var showsDetails = false
     /// 自分の評価・感想・視聴進捗を含む作品情報（ログイン中だけ読む）
     @State private var review: Work?
@@ -65,8 +63,6 @@ struct WorkView: View {
                 }
             }
         }
-        .navigationDestination(item: $search) { SearchResultsView(query: $0) }
-        .navigationDestination(item: $edition) { WorkView(work: $0) }
         .navigationTitle(work.sourceId)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -168,8 +164,8 @@ struct WorkView: View {
                         if let age { InfoLabel(text: age) }
                         if work.hasSubtitle { InfoLabel(text: app.strings.subtitles) }
                         ForEach(work.otherEditions, id: \.id) { edition in
-                            // 失敗はバナーで知らせる（Library.failures）
-                            Button { Task { self.edition = try? await app.library.work(id: edition.id) } } label: {
+                            // 作品情報が届いたらその作品ページを開く。失敗はバナーで知らせる（Library.failures）
+                            Button { Task { if let work = try? await app.library.work(id: edition.id) { push(work) } } } label: {
                                 Label(edition.lang, systemImage: "character.bubble").font(.subheadline)
                             }
                             .buttonStyle(.borderless)
@@ -180,7 +176,7 @@ struct WorkView: View {
             // サークル・CV・タグはサイトの検索構文（$circle:名前$ など）で絞り込む。
             // List の 1 行に複数のボタンを置くので borderless にして、押したものだけが反応するようにする
             if !work.name.isEmpty {
-                Button { search = SearchQuery(title: work.name, keyword: "$circle:\(work.name)$") } label: {
+                Button { push(SearchQuery(title: work.name, keyword: "$circle:\(work.name)$")) } label: {
                     Label(work.name, systemImage: "person.2").font(.subheadline)
                 }
                 .buttonStyle(.borderless)
@@ -188,7 +184,7 @@ struct WorkView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(work.vas, id: \.id) { va in
-                        Button { search = SearchQuery(title: "CV: \(va.name)", keyword: "$va:\(va.name)$") } label: {
+                        Button { push(SearchQuery(title: "CV: \(va.name)", keyword: "$va:\(va.name)$")) } label: {
                             Label(va.name, systemImage: "mic").font(.subheadline)
                         }
                         .buttonStyle(.borderless)
@@ -200,7 +196,7 @@ struct WorkView: View {
                 HStack(spacing: 6) {
                     ForEach(work.tags, id: \.id) { tag in
                         let label = tag.label(language: app.settings.language)
-                        Button { search = SearchQuery(title: "#\(label)", keyword: "$tag:\(tag.name)$") } label: {
+                        Button { push(SearchQuery(title: "#\(label)", keyword: "$tag:\(tag.name)$")) } label: {
                             Text(label)
                                 .font(.caption)
                                 .padding(.horizontal, 10)
