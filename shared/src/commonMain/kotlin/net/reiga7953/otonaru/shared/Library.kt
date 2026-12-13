@@ -13,6 +13,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,6 +69,7 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     private val workJobs = MutableStateFlow<Map<Int, Job>>(emptyMap())
     private val suggestionLock = Mutex()
     private var suggestionLoad: Deferred<SuggestionIndex>? = null
+    private var suggestionLoadStarted = TimeSource.Monotonic.markNow()
     /** 覚えたカバーと、それを捨てた回数。捨てる前に始まった取得の結果は入れない。 */
     private val covers = MutableStateFlow(0 to emptyMap<String, String>())
 
@@ -249,17 +252,20 @@ class Library internal constructor(rootPath: String, configDir: String, private 
 
     /**
      * 検索欄・フィルター欄の候補。サイトの一覧（タグ・サークル・声優の全件）は初めて使うときに取り、以後は覚えておく。
-     * 候補は補助なので、取れなければ黙って候補なしにする（次に打ったときに取り直す）。
+     * 候補は補助なので、取れなければ黙って候補なしにする。オフラインで打つたびに取りに行かないよう、取り直すのは少し待ってから。
      */
     @Throws(Exception::class)
     suspend fun suggestions(text: String): List<Suggestion> {
         val load = suggestionLock.withLock {
             // 打つたびに呼ばれるので、取得は呼び出し側から切り離し、途中で打ち直されても続ける
-            suggestionLoad?.takeUnless { it.isCancelled } ?: scope.async {
+            suggestionLoad?.takeUnless { it.isCancelled && suggestionLoadStarted.elapsedNow() >= SUGGESTION_RETRY } ?: scope.async {
                 coroutineScope {
                     SuggestionKind.entries.map { kind -> async { kind to api.names(kind) } }.awaitAll().toMap()
                 }.let(::SuggestionIndex)
-            }.also { suggestionLoad = it }
+            }.also {
+                suggestionLoad = it
+                suggestionLoadStarted = TimeSource.Monotonic.markNow()
+            }
         }
         val index = try {
             load.await()
@@ -412,6 +418,9 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     private companion object {
         const val MAX_PARALLEL_FILES = 2
         const val WORK_FILE = "work.json"
+
+        /** 候補の一覧が取れなかったとき、次に取りに行くまでの間。 */
+        private val SUGGESTION_RETRY = 30.seconds
         const val TRACKS_FILE = "tracks.json"
     }
 }
