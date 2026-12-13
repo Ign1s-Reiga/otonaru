@@ -40,6 +40,8 @@ struct MiniPlayer: View {
 }
 
 struct NowPlayingView: View {
+    /// 再生中の作品のページを開く（シートを閉じて、今のタブに積む）
+    let openWork: (Int32) -> Void
     @Environment(AppModel.self) private var app
     @Environment(PlayerModel.self) private var player
     @State private var scrub: Double?
@@ -116,7 +118,14 @@ struct NowPlayingView: View {
                 .font(.title2)
             }
 
-            SleepTimerMenu()
+            HStack(spacing: 12) {
+                if let id = player.current?.workID {
+                    Button(app.strings.openWork, systemImage: "opticaldisc") { openWork(id) }
+                        .font(.subheadline)
+                        .buttonStyle(.glass)
+                }
+                SleepTimerMenu()
+            }
         }
         .padding(24)
         .presentationDragIndicator(.visible)

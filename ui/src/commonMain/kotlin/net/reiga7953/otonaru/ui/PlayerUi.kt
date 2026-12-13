@@ -4,6 +4,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
@@ -85,7 +86,16 @@ fun MiniPlayer(state: PlayerState, player: AudioPlayer, onOpen: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerSheet(state: PlayerState, player: AudioPlayer, sleepTimer: SleepTimer, rewindSeconds: Int, forwardSeconds: Int, onDismiss: () -> Unit) {
+fun PlayerSheet(
+    state: PlayerState,
+    player: AudioPlayer,
+    sleepTimer: SleepTimer,
+    rewindSeconds: Int,
+    forwardSeconds: Int,
+    onDismiss: () -> Unit,
+    /** 再生中の作品のページを開く。どの作品か分からない曲（null）ではボタンを出さない。 */
+    onOpenWork: (() -> Unit)?,
+) {
     val item = state.item ?: return
     val s = LocalStrings.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -140,7 +150,16 @@ fun PlayerSheet(state: PlayerState, player: AudioPlayer, sleepTimer: SleepTimer,
                     Icon(forwardIcon(forwardSeconds), contentDescription = s.forwardBy(forwardSeconds))
                 }
             }
-            SleepTimerButton(sleepTimer)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onOpenWork != null) {
+                    TextButton(onClick = onOpenWork) {
+                        Icon(Icons.Filled.Album, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(s.openWork)
+                    }
+                }
+                SleepTimerButton(sleepTimer)
+            }
         }
     }
 }

@@ -51,7 +51,6 @@ struct DownloadsView: View {
             }
         }
         .navigationTitle(app.strings.downloads)
-        .navigationDestination(for: Work.self) { WorkView(work: $0) }
         // キューの増減（開始・完了）のときだけディスクを読み直す
         .task(id: app.progress.keys.sorted()) { works = app.library.downloadedWorks() }
         .onChange(of: app.deletions) { works = app.library.downloadedWorks() }
