@@ -265,7 +265,7 @@ private fun PlaylistCard(library: Library, playlist: Playlist, reloads: Int, onC
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            null
+            value // 取り直せなかったら、出しているカバーのまま（まだ無ければアイコン）
         }
     }
     ElevatedCard(onClick = onClick) {
