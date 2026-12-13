@@ -74,6 +74,12 @@ final class AppModel {
         show(message, symbol: failure.sessionExpired ? "person.crop.circle.badge.exclamationmark" : "wifi.exclamationmark")
     }
 
+    /// 検索欄・フィルター欄の候補。入力が止まってから探す（.task(id:) で呼ぶので、打ち続けると前の呼び出しは取り消される）
+    func suggestions(for text: String) async -> [Suggestion] {
+        guard (try? await Task.sleep(for: .milliseconds(150))) != nil else { return [] }
+        return (try? await library.suggestions(text: text)) ?? []
+    }
+
     /// 上にバナーを数秒だけ出す
     func show(_ message: String, symbol: String) {
         failureMessage = message

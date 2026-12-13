@@ -31,6 +31,7 @@ struct SearchView: View {
     /// プレイリストにまとめて追加する作品（選んだ順）。nil は選んでいないとき。検索し直しても残す
     @State private var selection: [Work]?
     @State private var showsPicker = false
+    @State private var suggestions: [Suggestion] = []
 
     var body: some View {
         Group {
@@ -50,6 +51,11 @@ struct SearchView: View {
         }
         .navigationTitle(selection.map { app.strings.selectedCount($0.count) } ?? app.strings.search)
         .searchable(text: $text, prompt: app.strings.searchPrompt)
+        // 候補を選ぶと欄の中身がその検索条件に置き換わる（検索はキーボードの検索で）
+        .searchSuggestions {
+            ForEach(suggestions, id: \.text) { SuggestionLabel(suggestion: $0).searchCompletion($0.text) }
+        }
+        .task(id: text) { suggestions = await app.suggestions(for: text) }
         .onSubmit(of: .search) { submitted = text.trimmingCharacters(in: .whitespaces) }
         .toolbar {
             if app.settings.userName != nil, !submitted.isEmpty {
@@ -75,6 +81,27 @@ struct SearchView: View {
             }
         }
         .onChange(of: app.settings.userName) { if $1 == nil { selection = nil } }
+    }
+}
+
+/// 検索欄・フィルター欄の候補 1 件（種類のアイコン・名前・作品数）。
+struct SuggestionLabel: View {
+    let suggestion: Suggestion
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading) {
+                Text(suggestion.label).lineLimit(1)
+                Text(app.strings.worksCount(suggestion.count)).font(.caption).foregroundStyle(.secondary)
+            }
+        } icon: {
+            switch suggestion.kind {
+            case .circle: Image(systemName: "person.3").accessibilityLabel(app.strings.circle)
+            case .va: Image(systemName: "mic").accessibilityLabel(app.strings.voiceActors)
+            default: Image(systemName: "tag").accessibilityLabel(app.strings.tag)
+            }
+        }
     }
 }
 

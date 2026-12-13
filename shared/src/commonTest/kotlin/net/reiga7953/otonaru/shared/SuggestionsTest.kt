@@ -1,0 +1,77 @@
+package net.reiga7953.otonaru.shared
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.test.runTest
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class SuggestionsTest {
+    private val index = SuggestionIndex(
+        mapOf(
+            SuggestionKind.TAG to listOf(
+                NamedEntry("耳かき", 5000, mapOf("en-us" to TagName("Ear Cleaning"))),
+                NamedEntry("囁き", 9000),
+                NamedEntry("ささやき耳かき", 10),
+            ),
+            SuggestionKind.CIRCLE to listOf(NamedEntry("Sound Lab", 30)),
+            SuggestionKind.VA to listOf(NamedEntry("耳野 ささら", 200)),
+        ),
+    )
+
+    private fun texts(text: String, language: Language = Language.JA) = index.suggest(text, language).map { it.text }
+
+    @Test
+    fun plainWordSuggestsEveryKindPrefixMatchesFirst() {
+        assertEquals(listOf("\$tag:耳かき\$ ", "\$va:耳野 ささら\$ ", "\$tag:ささやき耳かき\$ "), texts("耳"))
+    }
+
+    @Test
+    fun keepsWhatComesBeforeTheWordAndHandlesExclusion() {
+        assertEquals(listOf("\$tag:囁き\$ \$-tag:耳かき\$ "), texts("\$tag:囁き\$ -ear", Language.EN))
+        assertEquals("Ear Cleaning", index.suggest("-ear", Language.EN).single().label)
+    }
+
+    @Test
+    fun namespaceLimitsTheKindAndNamesMayContainSpaces() {
+        assertEquals(listOf("\$va:耳野 ささら\$ "), texts("\$va:耳"))
+        assertEquals(listOf("耳 \$circle:Sound Lab\$ "), texts("耳 \$circle:sound l"))
+    }
+
+    @Test
+    fun noSuggestionsForFinishedTermsOtherConditionsOrNothingTyped() {
+        assertEquals(emptyList(), texts("\$tag:耳かき\$"))
+        assertEquals(emptyList(), texts("\$rate:4"))
+        assertEquals(emptyList(), texts("耳 "))
+        assertEquals(emptyList(), texts(""))
+    }
+
+    @Test
+    fun libraryReadsTheThreeListsOnce() = runTest {
+        val requests = mutableListOf<String>()
+        val dir = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString()
+        val library = Library(dir, dir, AsmrApi(
+            client = HttpClient(MockEngine { req ->
+                requests += req.url.encodedPath
+                val body = if (req.url.encodedPath == "/api/vas/") """[{"id":"u","name":"耳野","count":1,"i18n":{}}]""" else "[]"
+                respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            }) {
+                expectSuccess = true
+                install(ContentNegotiation) { json(AsmrJson) }
+            },
+        ))
+
+        assertEquals(listOf("\$va:耳野\$ "), library.suggestions("耳").map { it.text })
+        assertEquals(1, library.suggestions("耳").size)
+        assertEquals(listOf("/api/circles/", "/api/tags/", "/api/vas/"), requests.sorted())
+    }
+}

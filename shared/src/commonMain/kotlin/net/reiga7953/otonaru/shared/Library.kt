@@ -6,6 +6,13 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.ResponseException
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,6 +65,8 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     /** API の失敗（ログインを除く）とログインの期限切れ。画面はトースト（スナックバー・バナー）で知らせる。続けて失敗したら最後の 1 件だけ残す。 */
     val failures: SharedFlow<ApiFailure> = _failures.asSharedFlow()
     private val workJobs = MutableStateFlow<Map<Int, Job>>(emptyMap())
+    private val suggestionLock = Mutex()
+    private var suggestionLoad: Deferred<SuggestionIndex>? = null
     /** 覚えたカバーと、それを捨てた回数。捨てる前に始まった取得の結果は入れない。 */
     private val covers = MutableStateFlow(0 to emptyMap<String, String>())
 
@@ -237,6 +246,30 @@ class Library internal constructor(rootPath: String, configDir: String, private 
 
     @Throws(Exception::class)
     suspend fun setInPlaylist(playlist: Playlist, work: Work, include: Boolean) = request { api.setInPlaylist(playlist.id, work.id, include) }
+
+    /**
+     * 検索欄・フィルター欄の候補。サイトの一覧（タグ・サークル・声優の全件）は初めて使うときに取り、以後は覚えておく。
+     * 候補は補助なので、取れなければ黙って候補なしにする（次に打ったときに取り直す）。
+     */
+    @Throws(Exception::class)
+    suspend fun suggestions(text: String): List<Suggestion> {
+        val load = suggestionLock.withLock {
+            // 打つたびに呼ばれるので、取得は呼び出し側から切り離し、途中で打ち直されても続ける
+            suggestionLoad?.takeUnless { it.isCancelled } ?: scope.async {
+                coroutineScope {
+                    SuggestionKind.entries.map { kind -> async { kind to api.names(kind) } }.awaitAll().toMap()
+                }.let(::SuggestionIndex)
+            }.also { suggestionLoad = it }
+        }
+        val index = try {
+            load.await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        return withContext(Dispatchers.Default) { index.suggest(text, settings.value.language) }
+    }
 
     /** 作品をまとめて追加できる、自分のプレイリスト。 */
     @Throws(Exception::class)

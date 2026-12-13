@@ -13,6 +13,8 @@ import androidx.compose.material3.Button
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import net.reiga7953.otonaru.shared.Library
@@ -182,6 +184,14 @@ fun SearchScreen(model: BrowseModel, library: Library, onOpen: (Work) -> Unit, o
     val loggedIn = settings.userName != null
     val selection = model.selection
     var picking by remember { mutableStateOf(false) }
+    var fieldFocused by remember { mutableStateOf(false) }
+    val suggestions = rememberSuggestions(library, model.keyword, fieldFocused)
+    val focus = LocalFocusManager.current
+    // 検索したら欄から離れ、結果の上に出ている候補を閉じる
+    fun search() {
+        focus.clearFocus()
+        if (model.keyword.isNotBlank()) model.search()
+    }
     LaunchedEffect(loggedIn) { if (!loggedIn) model.stopSelecting() }
     PlatformBackHandler(enabled = selection != null) { model.stopSelecting() }
     if (picking && selection != null) {
@@ -205,9 +215,10 @@ fun SearchScreen(model: BrowseModel, library: Library, onOpen: (Work) -> Unit, o
             SearchBarDefaults.InputField(
                 query = model.keyword,
                 onQueryChange = { model.keyword = it },
-                onSearch = { if (it.isNotBlank()) model.search() },
+                onSearch = { search() },
                 expanded = false,
                 onExpandedChange = {},
+                modifier = Modifier.onFocusChanged { fieldFocused = it.isFocused },
                 placeholder = { Text(s.searchPlaceholder) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
@@ -219,31 +230,44 @@ fun SearchScreen(model: BrowseModel, library: Library, onOpen: (Work) -> Unit, o
                 },
             )
         }
-        if (model.started) {
-            if (selection != null) {
-                SelectionBar(selection.size, onCancel = model::stopSelecting, onAdd = { picking = true })
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { OrderChips(model) }
-                    if (loggedIn) {
-                        TextButton(onClick = model::startSelecting, Modifier.padding(end = 8.dp)) {
-                            Icon(Icons.Filled.Checklist, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(s.select)
+        Box(Modifier.weight(1f)) {
+            if (model.started) {
+                // 並び順（選んでいる間は選択バー）の下に結果
+                Column {
+                    if (selection != null) {
+                        SelectionBar(selection.size, onCancel = model::stopSelecting, onAdd = { picking = true })
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { OrderChips(model) }
+                            if (loggedIn) {
+                                TextButton(onClick = model::startSelecting, Modifier.padding(end = 8.dp)) {
+                                    Icon(Icons.Filled.Checklist, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(s.select)
+                                }
+                            }
                         }
                     }
+                    WorksGrid(model, onOpen, selectable = loggedIn)
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().padding(32.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.searchWorks, style = MaterialTheme.typography.titleMedium)
+                    Text(s.searchHint, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            WorksGrid(model, onOpen, selectable = loggedIn)
-        } else {
-            Column(
-                Modifier.fillMaxSize().padding(32.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(s.searchWorks, style = MaterialTheme.typography.titleMedium)
-                Text(s.searchHint, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // 候補を選んだら、そのまま検索する
+            if (suggestions.isNotEmpty()) {
+                SuggestionList(
+                    suggestions,
+                    onPick = { model.keyword = it.trimEnd(); search() },
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
             }
         }
     }

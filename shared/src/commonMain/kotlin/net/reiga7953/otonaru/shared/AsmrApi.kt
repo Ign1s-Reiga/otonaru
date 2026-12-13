@@ -194,6 +194,10 @@ class AsmrApi(
         params.forEach { (key, value) -> parameters.append(key, value.toString()) }
     }.buildString()
 
+    /** 候補に使う全件の一覧（/api/tags/ など）。サイトの検索欄と同じく、まとめて取って手元で絞り込む。タグとサークルは 4 時間キャッシュされる。 */
+    internal suspend fun names(kind: SuggestionKind): List<NamedEntry> =
+        client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "${kind.namespace}s", "") }.buildString()).body()
+
     /** オフライン用にそのまま保存できるよう生の JSON を返す。 */
     suspend fun tracksJson(workId: Int): String =
         client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "tracks", workId.toString()) }.buildString()) { auth() }
