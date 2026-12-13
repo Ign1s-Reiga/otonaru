@@ -37,7 +37,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -97,13 +100,16 @@ fun SettingsScreen(library: Library, modifier: Modifier = Modifier) {
     }
 
     if (showLogin) LoginDialog(library, onDismiss = { showLogin = false })
-    if (showFilter) FilterDialog(settings.globalFilter, onSave = library::setGlobalFilter, onDismiss = { showFilter = false })
+    if (showFilter) FilterDialog(library, settings.globalFilter, onSave = library::setGlobalFilter, onDismiss = { showFilter = false })
 }
 
 @Composable
-private fun FilterDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+private fun FilterDialog(library: Library, current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     val s = LocalStrings.current
-    var text by rememberSaveable { mutableStateOf(current) }
+    // 候補を選んだらカーソルを末尾に置くので、文字列ではなく TextFieldValue で持つ
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(current, TextRange(current.length))) }
+    var focused by remember { mutableStateOf(false) }
+    val suggestions = rememberSuggestions(library, text.text, focused)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(s.globalFilter) },
@@ -115,11 +121,15 @@ private fun FilterDialog(current: String, onSave: (String) -> Unit, onDismiss: (
                     onValueChange = { text = it },
                     label = { Text(s.globalFilter) },
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
                 )
+                // ダイアログは低いので、候補は 4 件まで
+                if (suggestions.isNotEmpty()) {
+                    SuggestionList(suggestions.take(4), onPick = { text = TextFieldValue(it, TextRange(it.length)) })
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(text); onDismiss() }) { Text(s.save) } },
+        confirmButton = { TextButton(onClick = { onSave(text.text); onDismiss() }) { Text(s.save) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
     )
 }

@@ -15,6 +15,8 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var showsLogin = false
     @State private var filter = ""
+    @State private var filterSuggestions: [Suggestion] = []
+    @FocusState private var filterFocused: Bool
 
     var body: some View {
         let s = app.strings
@@ -47,7 +49,16 @@ struct SettingsView: View {
                 TextField(s.globalFilter, text: $filter)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .focused($filterFocused)
                     .onSubmit(saveFilter)
+                    .task(id: "\(filterFocused)|\(filter)") {
+                        filterSuggestions = filterFocused ? await app.suggestions(for: filter) : []
+                    }
+                // 入力中だけ欄の下に候補を出す。選ぶと欄の中身がその条件に置き換わる（保存は確定か画面を離れたとき）
+                ForEach(filterSuggestions.prefix(5), id: \.text) { suggestion in
+                    Button { filter = suggestion.text } label: { SuggestionLabel(suggestion: suggestion) }
+                        .foregroundStyle(.primary)
+                }
             } header: {
                 Text(s.searchSettings)
             } footer: {
