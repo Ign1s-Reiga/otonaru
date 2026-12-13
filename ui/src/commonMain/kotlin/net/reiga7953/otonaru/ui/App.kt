@@ -102,13 +102,15 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
     // 起動時にログインがまだ有効か確かめる（期限切れならログアウトし、上のスナックバーで知らせる）
     LaunchedEffect(library) { library.checkSession() }
 
+    // id だけ分かっている作品は、作品情報が届いてから開く。届くまでの連打で同じ作品を積まない（失敗はスナックバー）
+    var opening by remember { mutableStateOf<Job?>(null) }
     fun selectTab(index: Int) {
         tab = index
         stack.clear()
+        // 開こうとしていた作品は前のタブのもの。届いても新しいタブに積まない
+        opening?.cancel()
     }
     fun openWork(work: Work) = stack.add(Route.WorkRoute(work))
-    // id だけ分かっている作品は、作品情報が届いてから開く。届くまでの連打で同じ作品を積まない（失敗はスナックバー）
-    var opening by remember { mutableStateOf<Job?>(null) }
     fun openWorkById(id: Int) {
         if (opening?.isActive == true) return
         opening = scope.launch {
