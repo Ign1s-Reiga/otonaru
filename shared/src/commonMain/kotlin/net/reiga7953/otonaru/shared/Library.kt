@@ -58,7 +58,8 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     /** API の失敗（ログインを除く）とログインの期限切れ。画面はトースト（スナックバー・バナー）で知らせる。続けて失敗したら最後の 1 件だけ残す。 */
     val failures: SharedFlow<ApiFailure> = _failures.asSharedFlow()
     private val workJobs = MutableStateFlow<Map<Int, Job>>(emptyMap())
-    private val covers = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** 覚えたカバーと、それを捨てた回数。捨てる前に始まった取得の結果は入れない。 */
+    private val covers = MutableStateFlow(0 to emptyMap<String, String>())
 
     /** 削除のたびに増える。削除は [progress] を動かさないので、画面はこれでも読み直す。 */
     val deletions: StateFlow<Int> = _deletions.asStateFlow()
@@ -182,10 +183,8 @@ class Library internal constructor(rootPath: String, configDir: String, private 
 
     // --- プレイリスト（asmr.one アカウントと同期。要ログイン） ---
 
-    /** 1 ページ目からの読み直し（引っ張って更新・ログインし直し）では、覚えているカバーも捨てる。作品数が同じでも先頭の作品は変わりうる。 */
     @Throws(Exception::class)
-    suspend fun playlists(page: Int): PlaylistsPage =
-        request { api.playlists(page) }.also { if (page == 1) covers.value = emptyMap() }
+    suspend fun playlists(page: Int): PlaylistsPage = request { api.playlists(page) }
 
     @Throws(Exception::class)
     suspend fun playlistWorks(playlist: Playlist, page: Int): WorksPage = request { api.playlistWorks(playlist.id, page) }
@@ -193,19 +192,23 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     /**
      * カード表示でプレイリストの顔にするカバー。サイトの並びは追加が新しい順なので、先頭の 1 件だけ取る。
      * カードの数だけ呼ばれるので、失敗してもトーストは出さない（呼び出し側は無ければアイコンにする）。
-     * 一度取ったものは覚えておき、カードが画面の外に出て作り直されても取り直さない（作品数が変わったときと、一覧を 1 ページ目から読み直したときは取り直す）。
+     * 一度取ったものは覚えておき、カードが画面の外に出て作り直されても取り直さない（作品数が変わったときと、[forgetPlaylistCovers] の後は取り直す）。
      */
     @Throws(Exception::class)
     suspend fun playlistCover(playlist: Playlist): String? {
         if (playlist.worksCount == 0) return null
         cachedPlaylistCover(playlist)?.let { return it }
+        val generation = covers.value.first
         val url = withAuthRetry { api.playlistWorks(playlist.id, 1, pageSize = 1) }.works.firstOrNull()?.mainCoverUrl ?: return null
-        covers.update { it + (coverKey(playlist) to url) }
+        covers.update { (gen, urls) -> if (gen == generation) gen to urls + (coverKey(playlist) to url) else gen to urls }
         return url
     }
 
     /** 覚えているカバー（通信しない）。カードを作った最初の描画から出すのに使う。 */
-    fun cachedPlaylistCover(playlist: Playlist): String? = covers.value[coverKey(playlist)]
+    fun cachedPlaylistCover(playlist: Playlist): String? = covers.value.second[coverKey(playlist)]
+
+    /** 覚えたカバーを捨てる。引っ張って更新したときに呼ぶ（作品数が同じでも先頭の作品は入れ替わりうる）。 */
+    fun forgetPlaylistCovers() = covers.update { (gen, _) -> gen + 1 to emptyMap() }
 
     private fun coverKey(playlist: Playlist) = "${playlist.id}:${playlist.worksCount}"
 
