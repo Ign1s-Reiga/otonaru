@@ -42,7 +42,6 @@ import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.shared.Playlist
 import net.reiga7953.otonaru.shared.ThemeMode
 import net.reiga7953.otonaru.shared.Work
-import kotlinx.coroutines.launch
 
 @Composable
 fun OtonaruApp(library: Library, player: AudioPlayer, sleepTimer: SleepTimer) {
@@ -189,5 +188,18 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
         }
     }
 
-    if (showPlayer && state.item != null) PlayerSheet(state, player, sleepTimer, settings.rewindSeconds, settings.forwardSeconds, onDismiss = { showPlayer = false })
+    if (showPlayer && state.item != null) {
+        val workId = state.item?.workId
+        PlayerSheet(
+            state, player, sleepTimer, settings.rewindSeconds, settings.forwardSeconds,
+            onDismiss = { showPlayer = false },
+            onOpenWork = workId?.let { id ->
+                {
+                    showPlayer = false
+                    // 開いているのがその作品なら、閉じるだけ
+                    if ((stack.lastOrNull() as? Route.WorkRoute)?.work?.id != id) openWorkById(id)
+                }
+            },
+        )
+    }
 }

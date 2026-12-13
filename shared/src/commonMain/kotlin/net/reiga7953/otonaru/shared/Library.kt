@@ -167,9 +167,21 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     @Throws(Exception::class)
     suspend fun review(work: Work): Work = request { api.work(work.id) }
 
-    /** id だけ分かっている作品（別言語版など）を開くための作品情報。 */
+    /**
+     * id だけ分かっている作品（別言語版・再生中の作品）を開くための作品情報。
+     * 通信できなければダウンロードしたときに保存した情報を使う（オフラインでも再生中の作品を開けるように）。
+     */
     @Throws(Exception::class)
-    suspend fun work(id: Int): Work = request { api.work(id) }
+    suspend fun work(id: Int): Work = reporting {
+        try {
+            withAuthRetry { api.work(id) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val saved = Path(root, id.toString(), WORK_FILE)
+            if (SystemFileSystem.exists(saved)) AsmrJson.decodeFromString<Work>(readText(saved)) else throw e
+        }
+    }
 
     /**
      * 視聴進捗を付ける。サイトと同じく評価と感想も一緒に送るので、[review] で読んだ値をそのまま送り直す。

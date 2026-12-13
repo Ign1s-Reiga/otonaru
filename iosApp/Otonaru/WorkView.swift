@@ -253,7 +253,7 @@ struct WorkView: View {
                 // キューは再生前に作るので、後でダウンロードを消しても流せるよう配信 URL を添える
                 PlayerModel.Item(
                     id: t.id, title: t.title, artist: work.name, artworkURL: URL(string: work.mainCoverUrl), url: $0,
-                    fallbackURL: isLocal ? URL(string: t.streamUrl) : nil
+                    fallbackURL: isLocal ? URL(string: t.streamUrl) : nil, workID: work.id
                 )
             }
         }
