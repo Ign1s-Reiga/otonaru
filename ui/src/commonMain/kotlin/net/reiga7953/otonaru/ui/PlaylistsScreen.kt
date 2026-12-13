@@ -128,7 +128,7 @@ fun PlaylistsScreen(library: Library, onOpen: (Playlist) -> Unit, modifier: Modi
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(list.size, key = { list[it].id }) {
-                            PlaylistCard(library, list[it], onClick = { onOpen(list[it]) })
+                            PlaylistCard(library, list[it], model.reloads, onClick = { onOpen(list[it]) })
                             LoadMoreAt(it)
                         }
                         if (model.moreFailed) item(span = { GridItemSpan(maxLineSpan) }) { RetryMore(model) }
@@ -178,6 +178,10 @@ private class PlaylistsModel(private val library: Library, private val scope: Co
     /** 次のページの読み込みに失敗した。最後の 1 件はもう出ているので、スクロールしても読み直さない（末尾にやり直しを出す）。 */
     var moreFailed by mutableStateOf(false)
         private set
+
+    /** ページを読み直した回数。Library が覚えたカバーを捨てるので、画面に残っているカードもこれで取り直す。 */
+    var reloads by mutableStateOf(0)
+        private set
     private var loading = false
 
     fun load(page: Int, append: Boolean = false) {
@@ -190,6 +194,7 @@ private class PlaylistsModel(private val library: Library, private val scope: Co
                 pagination = result.pagination
                 error = null
                 moreFailed = false
+                if (!append) reloads++
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -252,9 +257,9 @@ private fun LayoutToggle(cards: Boolean, onChange: (Boolean) -> Unit) {
 
 /** 一番新しく追加された作品のカバーを顔にする。空のプレイリストや読めなかったときはアイコン。 */
 @Composable
-private fun PlaylistCard(library: Library, playlist: Playlist, onClick: () -> Unit) {
+private fun PlaylistCard(library: Library, playlist: Playlist, reloads: Int, onClick: () -> Unit) {
     val s = LocalStrings.current
-    val cover by produceState(library.cachedPlaylistCover(playlist), playlist.id, playlist.worksCount) {
+    val cover by produceState(library.cachedPlaylistCover(playlist), playlist.id, playlist.worksCount, reloads) {
         value = try {
             library.playlistCover(playlist)
         } catch (e: CancellationException) {

@@ -12,6 +12,8 @@ struct PlaylistsView: View {
     @State private var showsCreate = false
     @State private var newName = ""
     @State private var loadedFor: String?
+    /// 1 ページ目を読み直した回数。Library が覚えたカバーを捨てるので、画面に残っているカードもこれで取り直す
+    @State private var reloads = 0
 
     var body: some View {
         let s = app.strings
@@ -24,7 +26,7 @@ struct PlaylistsView: View {
                         ScrollView {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
                                 ForEach(playlists) { playlist in
-                                    NavigationLink(value: playlist) { PlaylistCard(playlist: playlist) }
+                                    NavigationLink(value: playlist) { PlaylistCard(playlist: playlist, reloads: reloads) }
                                         .buttonStyle(.plain)
                                         .task { if playlist == playlists.last { await loadMore() } }
                                 }
@@ -115,6 +117,7 @@ struct PlaylistsView: View {
             playlists = result.playlists
             pagination = result.pagination
             error = nil
+            reloads += 1
             loadMoreFailed = false // 1 ページ目からやり直したので、前の次ページの失敗は消す（1 ページに収まると loadMore が呼ばれず残り続ける）
         } catch {
             self.error = error.localizedDescription
@@ -149,6 +152,7 @@ struct PlaylistsView: View {
 /// カード表示のときの 1 枚。一番新しく追加された作品のカバーを顔にし、空のプレイリストや読めなかったときはアイコンにする。
 private struct PlaylistCard: View {
     let playlist: Playlist
+    let reloads: Int
     @Environment(AppModel.self) private var app
     @State private var cover: String?
 
@@ -182,7 +186,7 @@ private struct PlaylistCard: View {
         .background(Palette.surfaceContainer)
         .clipShape(.rect(cornerRadius: 16))
         .contentShape(.rect(cornerRadius: 16))
-        .task(id: playlist.id) { cover = try? await app.library.playlistCover(playlist: playlist) }
+        .task(id: "\(playlist.id):\(playlist.worksCount):\(reloads)") { cover = try? await app.library.playlistCover(playlist: playlist) }
     }
 }
 

@@ -21,7 +21,10 @@ class PlaylistCoverTest {
 
     private val library = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString().let { dir ->
         Library(dir, dir, AsmrApi(
-            client = HttpClient(MockEngine {
+            client = HttpClient(MockEngine { request ->
+                if (request.url.encodedPath.endsWith("get-playlists")) {
+                    return@MockEngine respond("""{"playlists":[]}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                }
                 requests++
                 respond(
                     """{"works":[{"id":1,"title":"t","mainCoverUrl":"https://example.com/$requests.jpg"}],"pagination":{"currentPage":1,"pageSize":1,"totalCount":3}}""",
@@ -48,5 +51,18 @@ class PlaylistCoverTest {
         // 作品を足したら一番新しい作品が変わるので取り直す
         assertEquals("https://example.com/2.jpg", library.playlistCover(playlist.copy(worksCount = 4)))
         assertEquals(2, requests)
+    }
+
+    @Test
+    fun reloadingTheFirstPageForgetsCovers() = runTest {
+        val playlist = Playlist(id = "p", name = "n", worksCount = 3)
+        library.playlistCover(playlist)
+
+        // 作品数が同じでも先頭の作品は入れ替わりうるので、一覧を読み直したら取り直す
+        library.playlists(2)
+        assertEquals("https://example.com/1.jpg", library.cachedPlaylistCover(playlist))
+        library.playlists(1)
+        assertNull(library.cachedPlaylistCover(playlist))
+        assertEquals("https://example.com/2.jpg", library.playlistCover(playlist))
     }
 }
