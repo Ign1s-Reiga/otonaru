@@ -153,6 +153,26 @@ class AsmrApi(
         } while (result.pagination.hasNext && result.playlists.isNotEmpty())
     }
 
+    /** 自分で作ったプレイリスト（作品の追加先を選ぶ画面用）。サイトと同じ filterBy=owned で、1 ページに収まらなくても全部読む。 */
+    suspend fun ownedPlaylists(): List<Playlist> = buildList {
+        var page = 1
+        do {
+            val result: PlaylistsPage = client.get(
+                url("get-playlists", "page" to page++, "pageSize" to PLAYLIST_PAGE_SIZE, "filterBy" to "owned"),
+            ) { auth() }.body()
+            addAll(result.playlists)
+        } while (result.pagination.hasNext && result.playlists.isNotEmpty())
+    }
+
+    /** まとめて追加する。サイトのプレイリスト編集の「作品をインポート」も、1 回の要求で何件も送っている。 */
+    suspend fun addToPlaylist(id: String, workIds: List<Int>) {
+        client.post(url("add-works-to-playlist")) {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(PlaylistWorksRequest(id, workIds))
+        }
+    }
+
     suspend fun createPlaylist(name: String, locale: String) {
         client.post(url("create-playlist")) {
             auth()

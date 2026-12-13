@@ -222,6 +222,14 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     @Throws(Exception::class)
     suspend fun setInPlaylist(playlist: Playlist, work: Work, include: Boolean) = request { api.setInPlaylist(playlist.id, work.id, include) }
 
+    /** 作品をまとめて追加できる、自分のプレイリスト。 */
+    @Throws(Exception::class)
+    suspend fun ownedPlaylists(): List<Playlist> = request { api.ownedPlaylists() }
+
+    /** 検索結果から選んだ作品を、1 回の要求でまとめて追加する。 */
+    @Throws(Exception::class)
+    suspend fun addToPlaylist(playlist: Playlist, works: List<Work>) = request { api.addToPlaylist(playlist.id, works.map { it.id }) }
+
     /** ネットワーク優先。オフライン時はダウンロード済み作品の保存済みトラック一覧を使う。 */
     @Throws(Exception::class)
     suspend fun tracks(work: Work): List<Track> = reporting {

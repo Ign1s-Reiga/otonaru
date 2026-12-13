@@ -28,6 +28,9 @@ struct SearchView: View {
     @Environment(AppModel.self) private var app
     @State private var text = ""
     @State private var submitted = ""
+    /// プレイリストにまとめて追加する作品（選んだ順）。nil は選んでいないとき。検索し直しても残す
+    @State private var selection: [Work]?
+    @State private var showsPicker = false
 
     var body: some View {
         Group {
@@ -38,13 +41,40 @@ struct SearchView: View {
                     description: Text(app.strings.searchHint)
                 )
             } else {
-                WorkGrid { [submitted] page in try await app.library.works(page: page, order: .newest, keyword: submitted) }
-                    .id("\(submitted)|\(app.settings.globalFilter)")
+                // ログイン中だけ、選んでプレイリストにまとめて追加できる
+                WorkGrid(selection: app.settings.userName == nil ? nil : $selection) { [submitted] page in
+                    try await app.library.works(page: page, order: .newest, keyword: submitted)
+                }
+                .id("\(submitted)|\(app.settings.globalFilter)")
             }
         }
-        .navigationTitle(app.strings.search)
+        .navigationTitle(selection.map { app.strings.selectedCount($0.count) } ?? app.strings.search)
         .searchable(text: $text, prompt: app.strings.searchPrompt)
         .onSubmit(of: .search) { submitted = text.trimmingCharacters(in: .whitespaces) }
+        .toolbar {
+            if app.settings.userName != nil, !submitted.isEmpty {
+                if let selection {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(app.strings.cancel) { self.selection = nil }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(app.strings.addToPlaylist, systemImage: "text.badge.plus") { showsPicker = true }
+                            .disabled(selection.isEmpty)
+                    }
+                } else {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(app.strings.select) { selection = [] }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showsPicker) {
+            AddToPlaylistSheet(works: selection ?? []) { playlist, count in
+                selection = nil
+                app.show(app.strings.addedToPlaylist(count, app.strings.name(playlist)), symbol: "checkmark.circle")
+            }
+        }
+        .onChange(of: app.settings.userName) { if $1 == nil { selection = nil } }
     }
 }
 
@@ -80,6 +110,8 @@ struct SearchResultsView: View {
 /// 無限スクロールする作品グリッド。最後のカードが表示されたら次のページを読む。
 /// ホーム・検索・プレイリストの中身で共用し、取得方法だけ [fetch] で差し替える。
 struct WorkGrid: View {
+    /// 選んでいる間（中身が nil でない）は、カードを押すと開かずに選ぶ。長押しのメニューからも選び始められる
+    var selection: Binding<[Work]?>? = nil
     let fetch: (Int32) async throws -> WorksPage
 
     @Environment(AppModel.self) private var app
@@ -94,10 +126,23 @@ struct WorkGrid: View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16)], spacing: 20) {
                 ForEach(works) { work in
-                    NavigationLink(value: work) { WorkCard(work: work) }
-                        .buttonStyle(.plain)
-                        // LazyVGrid の中なので、実際にスクロールして近づいたときだけ走る
-                        .task { if work == works.last { await loadMore() } }
+                    Group {
+                        if let selected = selection?.wrappedValue {
+                            Button { toggle(work) } label: {
+                                WorkCard(work: work, selected: selected.contains { $0.id == work.id })
+                            }
+                        } else {
+                            NavigationLink(value: work) { WorkCard(work: work) }
+                                .contextMenu {
+                                    if selection != nil {
+                                        Button(app.strings.select, systemImage: "checkmark.circle") { toggle(work) }
+                                    }
+                                }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    // LazyVGrid の中なので、実際にスクロールして近づいたときだけ走る
+                    .task { if work == works.last { await loadMore() } }
                 }
             }
             .padding(.horizontal)
@@ -122,6 +167,12 @@ struct WorkGrid: View {
         } else if works.isEmpty {
             ContentUnavailableView.search
         }
+    }
+
+    /// 選んでいなければ、この作品を選んで選び始める
+    private func toggle(_ work: Work) {
+        let current = selection?.wrappedValue ?? []
+        selection?.wrappedValue = current.contains { $0.id == work.id } ? current.filter { $0.id != work.id } : current + [work]
     }
 
     private func reload() async {
@@ -157,11 +208,22 @@ struct WorkGrid: View {
 
 struct WorkCard: View {
     let work: Work
+    /// 選んでいる間だけ true / false で、右上に印を出す（nil は選んでいないとき）
+    var selected: Bool? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Cover(url: work.mainCoverUrl)
                 .clipShape(.rect(cornerRadius: 16))
+                .overlay(alignment: .topTrailing) {
+                    if let selected {
+                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                            .font(.title2)
+                            .foregroundStyle(selected ? Palette.primary : .secondary)
+                            .background(Circle().fill(.background))
+                            .padding(8)
+                    }
+                }
             Text(work.title)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(2)
@@ -178,6 +240,7 @@ struct WorkCard: View {
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected == true ? .isSelected : [])
     }
 }
 

@@ -301,6 +301,74 @@ struct PlaylistPickerSheet: View {
     }
 }
 
+/// 検索結果から選んだ作品の追加先を選ぶ。押したプレイリストに 1 回の要求でまとめて追加し、onAdded を呼んで閉じる
+struct AddToPlaylistSheet: View {
+    let works: [Work]
+    let onAdded: (Playlist, Int) -> Void
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var playlists: [Playlist]?
+    @State private var error: String?
+    @State private var adding = false
+
+    var body: some View {
+        let s = app.strings
+        NavigationStack {
+            List {
+                Section {
+                    if let playlists {
+                        if playlists.isEmpty { Text(s.noPlaylists).foregroundStyle(.secondary) }
+                        ForEach(playlists) { playlist in
+                            Button { Task { await add(to: playlist) } } label: {
+                                LabeledContent {
+                                    Text(s.worksCount(playlist.worksCount))
+                                } label: {
+                                    Label(s.name(playlist), systemImage: playlist.symbol).foregroundStyle(.primary)
+                                }
+                            }
+                            .disabled(adding)
+                        }
+                    } else if error == nil {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                } header: {
+                    Text(s.selectedCount(works.count))
+                } footer: {
+                    if let error { Text(error).foregroundStyle(.red) }
+                }
+            }
+            .navigationTitle(s.addToPlaylist)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(s.cancel) { dismiss() }
+                }
+            }
+            .task {
+                do {
+                    playlists = try await app.library.ownedPlaylists()
+                } catch {
+                    self.error = error.localizedDescription
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func add(to playlist: Playlist) async {
+        adding = true
+        defer { adding = false }
+        error = nil
+        do {
+            try await app.library.addToPlaylist(playlist: playlist, works: works)
+            onAdded(playlist, works.count)
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
 extension Playlist {
     var symbol: String {
         switch name {

@@ -39,6 +39,7 @@ import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.shared.Playlist
 import net.reiga7953.otonaru.shared.ThemeMode
 import net.reiga7953.otonaru.shared.Work
+import kotlinx.coroutines.launch
 
 @Composable
 fun OtonaruApp(library: Library, player: AudioPlayer, sleepTimer: SleepTimer) {
@@ -163,7 +164,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
             is Route.SearchRoute -> SearchResultsScreen(top.model, onOpen = ::openWork, modifier)
             null -> when (tab) {
                 0 -> BrowseScreen(browse, onOpen = ::openWork, modifier)
-                1 -> SearchScreen(search, onOpen = ::openWork, modifier)
+                1 -> SearchScreen(search, library, onOpen = ::openWork, onMessage = { scope.launch { snackbar.showSnackbar(it) } }, modifier = modifier)
                 2 -> PlaylistsScreen(library, onOpen = ::openPlaylist, modifier)
                 3 -> HistoryScreen(library, onOpen = ::openWork, modifier)
                 4 -> DownloadsScreen(library, onOpen = ::openWork, modifier)
