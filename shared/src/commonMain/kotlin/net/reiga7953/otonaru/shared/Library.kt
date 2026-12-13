@@ -182,8 +182,10 @@ class Library internal constructor(rootPath: String, configDir: String, private 
 
     // --- プレイリスト（asmr.one アカウントと同期。要ログイン） ---
 
+    /** 1 ページ目からの読み直し（引っ張って更新・ログインし直し）では、覚えているカバーも捨てる。作品数が同じでも先頭の作品は変わりうる。 */
     @Throws(Exception::class)
-    suspend fun playlists(page: Int): PlaylistsPage = request { api.playlists(page) }
+    suspend fun playlists(page: Int): PlaylistsPage =
+        request { api.playlists(page) }.also { if (page == 1) covers.value = emptyMap() }
 
     @Throws(Exception::class)
     suspend fun playlistWorks(playlist: Playlist, page: Int): WorksPage = request { api.playlistWorks(playlist.id, page) }
@@ -191,7 +193,7 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     /**
      * カード表示でプレイリストの顔にするカバー。サイトの並びは追加が新しい順なので、先頭の 1 件だけ取る。
      * カードの数だけ呼ばれるので、失敗してもトーストは出さない（呼び出し側は無ければアイコンにする）。
-     * 一度取ったものは覚えておき、カードが画面の外に出て作り直されても取り直さない（作品数が変わったら取り直す）。
+     * 一度取ったものは覚えておき、カードが画面の外に出て作り直されても取り直さない（作品数が変わったときと、一覧を 1 ページ目から読み直したときは取り直す）。
      */
     @Throws(Exception::class)
     suspend fun playlistCover(playlist: Playlist): String? {
