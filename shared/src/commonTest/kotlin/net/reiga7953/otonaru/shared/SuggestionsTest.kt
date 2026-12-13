@@ -8,7 +8,10 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemTemporaryDirectory
 import kotlin.random.Random
@@ -58,10 +61,11 @@ class SuggestionsTest {
     @Test
     fun libraryReadsTheThreeListsOnce() = runTest {
         val requests = mutableListOf<String>()
+        val lock = Mutex() // 3 つの一覧は別々のスレッドで同時に取りに来る
         val dir = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString()
         val library = Library(dir, dir, AsmrApi(
             client = HttpClient(MockEngine { req ->
-                requests += req.url.encodedPath
+                lock.withLock { requests += req.url.encodedPath }
                 val body = if (req.url.encodedPath == "/api/vas/") """[{"id":"u","name":"耳野","count":1,"i18n":{}}]""" else "[]"
                 respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             }) {
@@ -73,5 +77,25 @@ class SuggestionsTest {
         assertEquals(listOf("\$va:耳野\$ "), library.suggestions("耳").map { it.text })
         assertEquals(1, library.suggestions("耳").size)
         assertEquals(listOf("/api/circles/", "/api/tags/", "/api/vas/"), requests.sorted())
+    }
+
+    @Test
+    fun aFailedLoadIsNotRetriedOnEveryKeystroke() = runTest {
+        var requests = 0
+        val lock = Mutex()
+        val dir = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString()
+        val library = Library(dir, dir, AsmrApi(
+            client = HttpClient(MockEngine {
+                lock.withLock { requests++ }
+                throw IOException("offline")
+            }) {
+                install(ContentNegotiation) { json(AsmrJson) }
+            },
+        ))
+
+        assertEquals(emptyList(), library.suggestions("耳"))
+        val first = requests // 1 つ失敗すると残りは取り消されるので、1〜3 件
+        assertEquals(emptyList(), library.suggestions("耳か"))
+        assertEquals(first, requests)
     }
 }
