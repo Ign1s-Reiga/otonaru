@@ -198,8 +198,9 @@ struct Cover: View {
             .clipped()
             .accessibilityHidden(true)
             .task(id: url) {
-                loaded = nil
-                guard CoverCache.images.object(forKey: url as NSString) == nil,
+                // キャッシュにあっても手元に持つ（表示中に NSCache から捨てられても消えないように）
+                loaded = CoverCache.images.object(forKey: url as NSString)
+                guard loaded == nil,
                       let source = URL(string: url),
                       let response = try? await URLSession.shared.data(from: source), // 元のデータは URLCache にも残る
                       let image = await UIImage(data: response.0)?.byPreparingForDisplay() // 展開はメインスレッドの外で
