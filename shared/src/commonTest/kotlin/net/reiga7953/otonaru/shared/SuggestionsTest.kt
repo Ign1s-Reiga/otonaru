@@ -17,6 +17,8 @@ import kotlinx.io.files.SystemTemporaryDirectory
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 class SuggestionsTest {
     private val index = SuggestionIndex(
@@ -80,22 +82,36 @@ class SuggestionsTest {
     }
 
     @Test
-    fun aFailedLoadIsNotRetriedOnEveryKeystroke() = runTest {
+    fun aFailedLoadIsRetriedOnlyAfterAWait() = runTest {
         var requests = 0
+        var offline = true
         val lock = Mutex()
+        val time = TestTimeSource()
         val dir = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString()
         val library = Library(dir, dir, AsmrApi(
-            client = HttpClient(MockEngine {
-                lock.withLock { requests++ }
-                throw IOException("offline")
+            client = HttpClient(MockEngine { req ->
+                lock.withLock {
+                    requests++
+                    if (offline) {
+                        time += 30.seconds // 時間切れまで待ってから失敗する
+                        throw IOException("offline")
+                    }
+                }
+                val body = if (req.url.encodedPath == "/api/vas/") """[{"id":"u","name":"耳野","count":1,"i18n":{}}]""" else "[]"
+                respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             }) {
                 install(ContentNegotiation) { json(AsmrJson) }
             },
-        ))
+        ), time)
 
         assertEquals(emptyList(), library.suggestions("耳"))
         val first = requests // 1 つ失敗すると残りは取り消されるので、1〜3 件
+        // 取得に 30 秒かかっても、失敗した時から数えるので、続けて打っても取りに行かない
         assertEquals(emptyList(), library.suggestions("耳か"))
         assertEquals(first, requests)
+
+        offline = false
+        time += 30.seconds
+        assertEquals(1, library.suggestions("耳").size)
     }
 }
