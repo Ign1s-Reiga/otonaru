@@ -45,7 +45,12 @@ import kotlinx.io.writeString
  * 保存レイアウト: `<root>/<workId>/{work.json, tracks.json, <フォルダ>/<ファイル>}`。
  * 設定は他アプリから読めない場所に置けるよう `<configDir>/settings.json` に分ける。
  */
-class Library internal constructor(rootPath: String, configDir: String, private val api: AsmrApi) {
+class Library internal constructor(
+    rootPath: String,
+    configDir: String,
+    private val api: AsmrApi,
+    private val time: TimeSource = TimeSource.Monotonic,
+) {
     constructor(rootPath: String, configDir: String) : this(rootPath, configDir, AsmrApi())
     constructor(rootPath: String) : this(rootPath, rootPath)
 
@@ -69,7 +74,7 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     private val workJobs = MutableStateFlow<Map<Int, Job>>(emptyMap())
     private val suggestionLock = Mutex()
     private var suggestionLoad: Deferred<SuggestionIndex>? = null
-    private var suggestionLoadStarted = TimeSource.Monotonic.markNow()
+    private var suggestionLoadFailed = time.markNow()
     /** 覚えたカバーと、それを捨てた回数。捨てる前に始まった取得の結果は入れない。 */
     private val covers = MutableStateFlow(0 to emptyMap<String, String>())
 
@@ -258,14 +263,17 @@ class Library internal constructor(rootPath: String, configDir: String, private 
     suspend fun suggestions(text: String): List<Suggestion> {
         val load = suggestionLock.withLock {
             // 打つたびに呼ばれるので、取得は呼び出し側から切り離し、途中で打ち直されても続ける
-            suggestionLoad?.takeUnless { it.isCancelled && suggestionLoadStarted.elapsedNow() >= SUGGESTION_RETRY } ?: scope.async {
-                coroutineScope {
-                    SuggestionKind.entries.map { kind -> async { kind to api.names(kind) } }.awaitAll().toMap()
-                }.let(::SuggestionIndex)
-            }.also {
-                suggestionLoad = it
-                suggestionLoadStarted = TimeSource.Monotonic.markNow()
-            }
+            suggestionLoad?.takeUnless { it.isCancelled && suggestionLoadFailed.elapsedNow() >= SUGGESTION_RETRY } ?: scope.async {
+                try {
+                    coroutineScope {
+                        SuggestionKind.entries.map { kind -> async { kind to api.names(kind) } }.awaitAll().toMap()
+                    }.let(::SuggestionIndex)
+                } catch (e: Exception) {
+                    // 待つ間は失敗した時から数える（取得に時間がかかって失敗したとき、すぐ取り直さないように）
+                    suggestionLoadFailed = time.markNow()
+                    throw e
+                }
+            }.also { suggestionLoad = it }
         }
         val index = try {
             load.await()
