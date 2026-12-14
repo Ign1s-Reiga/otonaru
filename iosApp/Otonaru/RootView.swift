@@ -69,7 +69,10 @@ struct RootView: View {
                 .navigationDestination(for: SearchQuery.self) { SearchResultsView(query: $0) }
         }
         // タブの中の画面送りはすべてこの path に積む（item で出す画面と混ざると、プレイヤーから積んだときに重なり方が崩れる）
-        .environment(\.push, PushAction { paths[key, default: NavigationPath()].append($0) })
+        // 作品情報を待ってから積むボタンもあるので、その間に別のタブへ移っていたら、見えないタブには積まない
+        .environment(\.push, PushAction { value in
+            if tab == key { paths[key, default: NavigationPath()].append(value) }
+        })
         .background(SidebarOverlap())
         .safeAreaInset(edge: .bottom) {
             if !isPhone, player.current != nil {
