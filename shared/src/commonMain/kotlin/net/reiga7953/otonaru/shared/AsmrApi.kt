@@ -1,5 +1,6 @@
 package net.reiga7953.otonaru.shared
 
+import kotlinx.serialization.EncodeDefault
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.body
@@ -138,9 +139,17 @@ class AsmrApi(
         }
     }
 
-    /** 追加が新しい順。 */
-    suspend fun playlistWorks(id: String, page: Int, pageSize: Int = worksPageSize ?: WORKS_PAGE_SIZE): WorksPage =
-        client.get(url("get-playlist-works", "id" to id, "page" to page, "pageSize" to pageSize)) { auth() }.body()
+    /** 追加が新しい順。[keyword] があれば、サイトと同じ検索構文でプレイリストの中から探す。 */
+    suspend fun playlistWorks(id: String, page: Int, pageSize: Int = worksPageSize ?: WORKS_PAGE_SIZE, keyword: String? = null): WorksPage =
+        if (keyword.isNullOrBlank()) {
+            client.get(url("get-playlist-works", "id" to id, "page" to page, "pageSize" to pageSize)) { auth() }.body()
+        } else {
+            client.post(url("get-playlist-works-by-keyword")) {
+                auth()
+                contentType(ContentType.Application.Json)
+                setBody(PlaylistSearchRequest(id, keyword.trim(), page, pageSize))
+            }.body()
+        }
 
     /** 自分のプレイリストを、[workId] が入っているか（exist）付きで返す。追加先を選ぶ画面用なので、1 ページに収まらなくても全部読む。 */
     suspend fun playlistsContaining(workId: Int): List<Playlist> = buildList {
@@ -258,6 +267,20 @@ private class CreatePlaylistRequest(
     val locale: String,
     val description: String,
     val works: List<Int>,
+)
+
+/** サイトがプレイリスト内検索で送る項目。並び順などはサイトの既定のまま送る。 */
+@Serializable
+private class PlaylistSearchRequest(
+    val id: String,
+    val keyword: String,
+    val page: Int,
+    val pageSize: Int,
+    @EncodeDefault val orderBy: String = "create_date",
+    @EncodeDefault val sort: String = "desc",
+    @EncodeDefault val subtitlesOnly: Boolean = false,
+    @EncodeDefault val localSubtitledWorks: List<Int> = emptyList(),
+    @EncodeDefault val includeTranslationWorks: Boolean = true,
 )
 
 /** プレイリストの編集で読み書きする項目。書き戻すものなので、応答に無いときに既定値で埋めない。 */

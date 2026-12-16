@@ -1,5 +1,6 @@
 package net.reiga7953.otonaru.ui
 
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.foundation.clickable
@@ -297,10 +298,20 @@ private fun PlaylistCard(library: Library, playlist: Playlist, reloads: Int, onC
     }
 }
 
-/** プレイリストの中身。ホームと同じ作品グリッドで、取得先だけプレイリストにする。 */
+/** プレイリストの中身。ホームと同じ作品グリッドで、取得先だけプレイリストにする。上の欄でこの中から探せる。 */
 @Composable
-fun PlaylistScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) =
-    WorksGrid(model, onOpen, modifier.fillMaxSize())
+fun PlaylistScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
+    val focus = LocalFocusManager.current
+    Column(modifier.fillMaxSize()) {
+        WorkSearchField(
+            model,
+            LocalStrings.current.searchInPlaylist,
+            onSearch = { focus.clearFocus(); model.search() },
+            onClear = { model.keyword = ""; model.search() }, // 消したら全部の一覧に戻す
+        )
+        WorksGrid(model, onOpen)
+    }
+}
 
 /** 検索結果から選んだ作品の追加先を選ぶ。押したプレイリストに 1 回の要求でまとめて追加し、[onAdded] を呼ぶ。 */
 @Composable

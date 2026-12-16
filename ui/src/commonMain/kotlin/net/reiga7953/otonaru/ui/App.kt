@@ -126,7 +126,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
         }
     }
     fun openPlaylist(playlist: Playlist) = stack.add(
-        Route.PlaylistRoute(playlist, BrowseModel(scope) { page, _, _ -> library.playlistWorks(playlist, page) })
+        Route.PlaylistRoute(playlist, BrowseModel(scope) { page, _, keyword -> library.playlistWorks(playlist, page, keyword) })
     )
     fun openSearch(title: String, keyword: String) = stack.add(
         Route.SearchRoute(title, BrowseModel(scope, settings.globalFilter) { page, order, _ -> library.works(page, order, keyword) })

@@ -219,8 +219,10 @@ class Library internal constructor(
     @Throws(Exception::class)
     suspend fun playlists(page: Int): PlaylistsPage = request { api.playlists(page) }
 
+    /** プレイリストの中身。[keyword] があれば、その中から検索キーワードと同じ書き方で探す。 */
     @Throws(Exception::class)
-    suspend fun playlistWorks(playlist: Playlist, page: Int): WorksPage = request { api.playlistWorks(playlist.id, page) }
+    suspend fun playlistWorks(playlist: Playlist, page: Int, keyword: String?): WorksPage =
+        request { api.playlistWorks(playlist.id, page, keyword = keyword) }
 
     /**
      * カード表示でプレイリストの顔にするカバー。サイトの並びは追加が新しい順なので、先頭の 1 件だけ取る。

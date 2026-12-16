@@ -34,7 +34,7 @@ class PageSizeTest {
         library.works(1, Order.NEWEST, null)
         library.works(1, Order.NEWEST, "耳かき")
         library.progressWorks(ListenProgress.LISTENING, 1)
-        library.playlistWorks(Playlist(id = "p", name = "n"), 1)
+        library.playlistWorks(Playlist(id = "p", name = "n"), 1, null)
     }
 
     @Test
