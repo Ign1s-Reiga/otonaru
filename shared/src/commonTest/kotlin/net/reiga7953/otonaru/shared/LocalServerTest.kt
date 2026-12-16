@@ -127,6 +127,31 @@ class LocalServerTest {
     }
 
     @Test
+    fun opensOnlyHttpUrlsFromTheServer() {
+        val base = "http://pc.local/kikoeru"
+        assertEquals("http://pc.local/media/1.mp3", resolveUrl(base, "/media/1.mp3"))
+        assertEquals("http://pc.local/kikoeru/1.mp3?from=a://b", resolveUrl(base, "1.mp3?from=a://b"))
+        assertEquals("HTTPS://cdn.example/1.mp3", resolveUrl(base, "HTTPS://cdn.example/1.mp3"))
+        assertEquals("http://pc.local//evil/share", resolveUrl(base, "//evil/share"))
+        assertNull(resolveUrl(base, "file:///C:/secret.txt"))
+        assertNull(resolveUrl(base, "smb://evil/share/1.mp3"))
+
+        val tracks = """[{"type":"audio","title":"a","hash":"1/0","mediaStreamUrl":"smb://evil/a"},
+            {"type":"audio","title":"b","hash":"1/1","mediaStreamUrl":"/b","mediaDownloadUrl":"file:///b"}]"""
+        val track = parseTracks(tracks, base).single()
+        assertEquals("http://pc.local/b", track.streamUrl)
+        assertEquals("http://pc.local/b", track.downloadUrl)
+    }
+
+    @Test
+    fun siteAudioIsAlwaysFetchedOverHttps() {
+        val json = """[{"type":"audio","title":"a","hash":"1/0","mediaStreamUrl":"http://cdn.example/a","mediaDownloadUrl":"https://cdn.example/a"}]"""
+        val track = parseTracks(json).single()
+        assertEquals("https://cdn.example/a", track.streamUrl)
+        assertEquals("https://cdn.example/a", track.downloadUrl)
+    }
+
+    @Test
     fun normalizesTheServerUrl() {
         assertEquals("", normalizeServerUrl("  "))
         assertEquals("http://192.168.1.10:8888", normalizeServerUrl("192.168.1.10:8888"))

@@ -23,10 +23,17 @@ internal fun normalizeServerUrl(text: String): String? {
     return if (valid) url.trimEnd('/') else null
 }
 
-/** サーバーが返した URL。Kikoeru は / から始まるパスだけを返し、ファイル名の日本語や空白も符号化しない。 */
-internal fun resolveUrl(baseUrl: String, url: String): String {
+private val SCHEME = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*)://")
+
+/**
+ * サーバーが返した URL。Kikoeru は / から始まるパスだけを返し、ファイル名の日本語や空白も符号化しない。
+ * http(s) 以外は null。プレイヤー（VLC）は file:// や smb:// も開くので、端末のファイルや LAN の共有を開かせない。
+ */
+internal fun resolveUrl(baseUrl: String, url: String): String? {
+    val scheme = SCHEME.find(url)?.groupValues?.get(1)?.lowercase()
+    if (scheme != null && scheme != "http" && scheme != "https") return null
     val absolute = when {
-        "://" in url.substringBefore('?') -> url
+        scheme != null -> url
         url.startsWith("/") -> Url(baseUrl).protocolWithAuthority + url
         else -> "$baseUrl/$url"
     }
@@ -38,8 +45,8 @@ internal fun Work.fromLocalServer(baseUrl: String): Work {
     val cover = mainCoverUrl.ifEmpty { "/api/cover/$id" }
     return copy(
         local = true,
-        mainCoverUrl = resolveUrl(baseUrl, cover),
-        thumbnailCoverUrl = resolveUrl(baseUrl, thumbnailCoverUrl.ifEmpty { cover }),
+        mainCoverUrl = resolveUrl(baseUrl, cover).orEmpty(),
+        thumbnailCoverUrl = resolveUrl(baseUrl, thumbnailCoverUrl.ifEmpty { cover }).orEmpty(),
     )
 }
 

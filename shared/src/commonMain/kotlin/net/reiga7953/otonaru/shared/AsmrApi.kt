@@ -321,5 +321,9 @@ private class ReviewRequest(
 /** [localServer] は、その URL のローカルサーバーの応答のときだけ渡す。 */
 internal fun parseTracks(json: String, localServer: String? = null): List<Track> {
     val nodes = AsmrJson.decodeFromString<List<TrackNode>>(json)
-    return (if (localServer == null) nodes else nodes.map { it.fromLocalServer(localServer) }).audioTracks()
+    if (localServer != null) return nodes.map { it.fromLocalServer(localServer) }.audioTracks()
+    // ローカルサーバーのために Android で平文を許しているので、asmr.one の音声は配信元がどこでも https で取る
+    return nodes.audioTracks().map { it.copy(streamUrl = https(it.streamUrl), downloadUrl = https(it.downloadUrl), lowQualityUrl = it.lowQualityUrl?.let(::https)) }
 }
+
+private fun https(url: String): String = if (url.startsWith("http://", ignoreCase = true)) "https://" + url.drop(7) else url
