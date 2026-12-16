@@ -24,6 +24,8 @@ final class AppModel {
     /// 数秒だけ出すバナーの文言と SF Symbol（API の失敗と、まとめて追加したなどの知らせ）
     private(set) var failureMessage: String?
     private(set) var failureSymbol = "wifi.exclamationmark"
+    /// カードのメニューから始めた再生。トラック一覧が届く前に別の作品を押したら、前のほうは取り消す
+    @ObservationIgnored var quickPlay: Task<Void, Never>?
     @ObservationIgnored private var stopWatching: [() -> Void] = []
     @ObservationIgnored private var hideFailure: Task<Void, Never>?
 
@@ -80,6 +82,21 @@ final class AppModel {
     func suggestions(for text: String) async -> [Suggestion] {
         guard (try? await Task.sleep(for: .milliseconds(150))) != nil else { return [] }
         return (try? await library.suggestions(text: text)) ?? []
+    }
+
+    /// 再生キュー。再生前に作るので、後でダウンロードを消しても流せるよう配信 URL を添える
+    func queue(_ work: Work, _ tracks: [Track]) -> [PlayerModel.Item] {
+        tracks.compactMap { t in
+            let uri = library.playbackUri(work: work, track: t)
+            let isLocal = uri.hasPrefix("/")
+            let url = isLocal ? URL(fileURLWithPath: uri) : URL(string: uri)
+            return url.map {
+                PlayerModel.Item(
+                    id: t.id, title: t.title, artist: work.name, artworkURL: URL(string: work.mainCoverUrl), url: $0,
+                    fallbackURL: isLocal ? URL(string: t.streamUrl) : nil, workID: work.id
+                )
+            }
+        }
     }
 
     /// 上にバナーを数秒だけ出す

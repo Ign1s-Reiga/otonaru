@@ -38,6 +38,7 @@ struct Strings {
     let requestFailed: String
     let sleepTimer, sleepOff, sleepEndOfTrack: String
     let openWork: String
+    let downloadStarted: String
     let searchInPlaylist: String
     let more: String
     let save: String
@@ -86,6 +87,7 @@ struct Strings {
         requestFailed: "通信に失敗しました",
         sleepTimer: "スリープタイマー", sleepOff: "オフ", sleepEndOfTrack: "この曲の終わりまで",
         openWork: "作品ページへ",
+        downloadStarted: "ダウンロードを始めました",
         searchInPlaylist: "プレイリスト内を検索",
         more: "その他",
         save: "保存",
@@ -135,6 +137,7 @@ struct Strings {
         requestFailed: "Request failed",
         sleepTimer: "Sleep timer", sleepOff: "Off", sleepEndOfTrack: "End of track",
         openWork: "Go to work",
+        downloadStarted: "Download started",
         searchInPlaylist: "Search this playlist",
         more: "More",
         save: "Save",
@@ -184,6 +187,7 @@ struct Strings {
         requestFailed: "请求失败",
         sleepTimer: "睡眠定时", sleepOff: "关闭", sleepEndOfTrack: "播放完本曲",
         openWork: "查看作品",
+        downloadStarted: "已开始下载",
         searchInPlaylist: "在播放列表中搜索",
         more: "更多",
         save: "保存",

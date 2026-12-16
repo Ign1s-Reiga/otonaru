@@ -1,5 +1,7 @@
 package net.reiga7953.otonaru.ui
 
+import net.reiga7953.otonaru.shared.folder
+import net.reiga7953.otonaru.shared.Track
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -132,6 +134,44 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
         Route.SearchRoute(title, BrowseModel(scope, settings.globalFilter) { page, order, _ -> library.works(page, order, keyword) })
     )
 
+    // カードの操作。作品ページを開かずに使うので、トラック一覧はここで取る（失敗はスナックバー）
+    suspend fun tracksOf(work: Work): List<Track> = try {
+        library.tracks(work)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+    // 一覧が届く前に別の作品の再生を押したら、後から押したほうだけを流す
+    var starting by remember { mutableStateOf<Job?>(null) }
+    val actions = remember(library, player, s) {
+        fun notify(message: String) {
+            scope.launch { snackbar.showSnackbar(message) }
+        }
+        WorkActions(
+            library,
+            open = { openWork(it) },
+            play = { work ->
+                starting?.cancel()
+                starting = scope.launch {
+                    val tracks = tracksOf(work)
+                    // 作品ページの再生と同じく、フォルダーしか無ければ作品全体
+                    if (tracks.isNotEmpty()) player.play(library.queue(work, tracks.folder("").tracks.ifEmpty { tracks }), 0)
+                }
+            },
+            download = { work ->
+                scope.launch {
+                    val tracks = tracksOf(work)
+                    if (tracks.isEmpty()) return@launch
+                    val done = tracks.all { library.localPath(work, it) != null }
+                    if (!done) library.download(work, tracks)
+                    notify(if (done) s.downloaded else s.downloadStarted)
+                }
+            },
+            notify = ::notify,
+        )
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -185,13 +225,13 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
         val modifier = Modifier.padding(padding)
         when (val top = stack.lastOrNull()) {
             is Route.WorkRoute -> WorkScreen(top.work, library, player, state, modifier, onSearch = ::openSearch, onOpenWork = ::openWorkById)
-            is Route.PlaylistRoute -> PlaylistScreen(top.model, onOpen = ::openWork, modifier)
-            is Route.SearchRoute -> SearchResultsScreen(top.model, onOpen = ::openWork, modifier)
+            is Route.PlaylistRoute -> PlaylistScreen(top.model, actions, modifier)
+            is Route.SearchRoute -> SearchResultsScreen(top.model, actions, modifier)
             null -> when (tab) {
-                0 -> BrowseScreen(browse, onOpen = ::openWork, modifier)
-                1 -> SearchScreen(search, library, onOpen = ::openWork, onMessage = { scope.launch { snackbar.showSnackbar(it) } }, modifier = modifier)
+                0 -> BrowseScreen(browse, actions, modifier)
+                1 -> SearchScreen(search, actions, modifier)
                 2 -> PlaylistsScreen(library, onOpen = ::openPlaylist, modifier)
-                3 -> HistoryScreen(library, onOpen = ::openWork, modifier)
+                3 -> HistoryScreen(actions, modifier)
                 4 -> DownloadsScreen(library, onOpen = ::openWork, modifier)
                 else -> SettingsScreen(library, modifier)
             }
