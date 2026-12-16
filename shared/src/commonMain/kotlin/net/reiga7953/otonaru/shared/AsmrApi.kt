@@ -323,7 +323,15 @@ internal fun parseTracks(json: String, localServer: String? = null): List<Track>
     val nodes = AsmrJson.decodeFromString<List<TrackNode>>(json)
     if (localServer != null) return nodes.map { it.fromLocalServer(localServer) }.audioTracks()
     // ローカルサーバーのために Android で平文を許しているので、asmr.one の音声は配信元がどこでも https で取る
-    return nodes.audioTracks().map { it.copy(streamUrl = https(it.streamUrl), downloadUrl = https(it.downloadUrl), lowQualityUrl = it.lowQualityUrl?.let(::https)) }
+    return nodes.audioTracks().mapNotNull {
+        val stream = https(it.streamUrl) ?: return@mapNotNull null
+        it.copy(streamUrl = stream, downloadUrl = https(it.downloadUrl) ?: stream, lowQualityUrl = it.lowQualityUrl?.let(::https))
+    }
 }
 
-private fun https(url: String): String = if (url.startsWith("http://", ignoreCase = true)) "https://" + url.drop(7) else url
+/** http(s) 以外は null（理由は [resolveUrl] と同じ）。 */
+private fun https(url: String): String? = when {
+    url.startsWith("https://", ignoreCase = true) -> url
+    url.startsWith("http://", ignoreCase = true) -> "https://" + url.drop(7)
+    else -> null
+}

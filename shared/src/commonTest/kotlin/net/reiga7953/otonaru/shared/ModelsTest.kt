@@ -9,10 +9,10 @@ class ModelsTest {
         val json = """
             [
               {"type":"folder","title":"WAV","children":[
-                {"type":"audio","title":"01.wav","hash":"1/1","mediaStreamUrl":"s1","mediaDownloadUrl":"d1","duration":10.5,"size":100,"extra":1},
+                {"type":"audio","title":"01.wav","hash":"1/1","mediaStreamUrl":"https://x/s1","mediaDownloadUrl":"https://x/d1","duration":10.5,"size":100,"extra":1},
                 {"type":"text","title":"01.txt","hash":"1/2","mediaStreamUrl":"t"}
               ]},
-              {"type":"audio","title":"bonus.mp3","hash":"1/3","mediaStreamUrl":"s3"},
+              {"type":"audio","title":"bonus.mp3","hash":"1/3","mediaStreamUrl":"https://x/s3"},
               {"type":"image","title":"cover.png","hash":"1/4","mediaStreamUrl":"i"}
             ]
         """.trimIndent()
@@ -20,8 +20,8 @@ class ModelsTest {
         val tracks = parseTracks(json)
 
         assertEquals(listOf("WAV/01.wav", "bonus.mp3"), tracks.map { it.relativePath })
-        assertEquals("d1", tracks[0].downloadUrl)
-        assertEquals("s3", tracks[1].downloadUrl) // download URL が無ければ stream URL
+        assertEquals("https://x/d1", tracks[0].downloadUrl)
+        assertEquals("https://x/s3", tracks[1].downloadUrl) // download URL が無ければ stream URL
     }
 }
 

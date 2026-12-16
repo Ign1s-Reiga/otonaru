@@ -145,10 +145,12 @@ class LocalServerTest {
 
     @Test
     fun siteAudioIsAlwaysFetchedOverHttps() {
-        val json = """[{"type":"audio","title":"a","hash":"1/0","mediaStreamUrl":"http://cdn.example/a","mediaDownloadUrl":"https://cdn.example/a"}]"""
+        val json = """[{"type":"audio","title":"a","hash":"1/0","mediaStreamUrl":"http://cdn.example/a","mediaDownloadUrl":"file:///a","streamLowQualityUrl":"smb://evil/a"},
+            {"type":"audio","title":"b","hash":"1/1","mediaStreamUrl":"smb://evil/b"}]"""
         val track = parseTracks(json).single()
         assertEquals("https://cdn.example/a", track.streamUrl)
         assertEquals("https://cdn.example/a", track.downloadUrl)
+        assertNull(track.lowQualityUrl)
     }
 
     @Test
