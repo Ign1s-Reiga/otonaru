@@ -14,8 +14,8 @@ final class PlayerModel {
         let url: URL
         /// url がローカルファイルのときだけ付ける配信 URL。再生までにファイルが消されていたらこちらを流す
         var fallbackURL: URL? = nil
-        /// プレイヤー画面から作品ページを開くのに使う
-        var workID: Int32? = nil
+        /// 作品の Work.key。プレイヤー画面から作品ページを開くのに使う
+        var workKey: String? = nil
     }
 
     private(set) var queue: [Item] = []

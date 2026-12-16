@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class WorksPage(val works: List<Work>, val pagination: Pagination)
+data class WorksPage(val works: List<Work>, val pagination: Pagination = Pagination())
 
 @Serializable
 data class Pagination(val currentPage: Int = 1, val pageSize: Int = 0, val totalCount: Int = 0) {
@@ -44,7 +44,12 @@ data class Work(
     val userRating: Int? = null,
     @SerialName("review_text") val reviewText: String? = null,
     val progress: String? = null,
+    /** ローカルサーバーの作品か。応答には無い印で、受け取ったときに付ける。ダウンロードの work.json にも残る。 */
+    @SerialName("otonaru_local") val local: Boolean = false,
 ) {
+    /** 作品を一意に表す。保存先のフォルダー名にもする。 */
+    val key: String get() = workKey(id, local)
+
     val listenProgress: ListenProgress? get() = ListenProgress.entries.find { it.key == progress }
 
     val vaNames: String get() = vas.joinToString(" / ") { it.name }
@@ -76,10 +81,10 @@ data class RateCount(@SerialName("review_point") val point: Int, val count: Int 
 data class LanguageEdition(val id: Int, val lang: String = "", val title: String = "", @SerialName("source_id") val sourceId: String = "")
 
 @Serializable
-data class Va(val id: String, val name: String)
+data class Va(val id: String = "", val name: String)
 
 @Serializable
-data class Tag(val id: Int, val name: String, val i18n: Map<String, TagName> = emptyMap()) {
+data class Tag(val id: Int = 0, val name: String, val i18n: Map<String, TagName> = emptyMap()) {
     fun label(language: Language): String = i18n[language.tagKey]?.name ?: name
 }
 

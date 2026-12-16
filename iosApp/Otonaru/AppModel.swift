@@ -93,7 +93,7 @@ final class AppModel {
             return url.map {
                 PlayerModel.Item(
                     id: t.id, title: t.title, artist: work.name, artworkURL: URL(string: work.mainCoverUrl), url: $0,
-                    fallbackURL: isLocal ? URL(string: t.streamUrl) : nil, workID: work.id
+                    fallbackURL: isLocal ? URL(string: t.streamUrl) : nil, workKey: work.key
                 )
             }
         }

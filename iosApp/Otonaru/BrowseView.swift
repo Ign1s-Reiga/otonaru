@@ -164,6 +164,8 @@ struct SearchResultsView: View {
 struct WorkGrid: View {
     /// 選んでいる間（nil でない）は、カードを押すと開かずに選ぶ。長押しのメニューからも選び始められる
     @Binding var selection: [Work]?
+    /// asmr.one のプレイリストに入れられない一覧（ローカルサーバー）では false
+    var playlists = true
     let fetch: (Int32) async throws -> WorksPage
 
     @Environment(AppModel.self) private var app
@@ -208,7 +210,7 @@ struct WorkGrid: View {
     @ViewBuilder private func quickActions(_ work: Work) -> some View {
         Button(app.strings.play, systemImage: "play.fill") { play(work) }
         Button(app.strings.downloadAll, systemImage: "arrow.down.circle") { download(work) }
-        if app.settings.userName != nil {
+        if playlists, app.settings.userName != nil {
             Button(app.strings.addToPlaylist, systemImage: "text.badge.plus") { adding = work }
             Button(app.strings.select, systemImage: "checkmark.circle") { toggle(work) }
         }

@@ -79,6 +79,9 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
     val search = remember {
         BrowseModel(scope, settings.globalFilter, autoLoad = false) { page, order, keyword -> library.works(page, order, keyword) }
     }
+    // ダウンロードタブで初めて開いたときに読み込む。サーバーを変えたら作り直す
+    val local = remember(settings.localServer) { BrowseModel(scope, autoLoad = false) { page, _, _ -> library.localWorks(page) } }
+    var showLocal by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val stack = remember { mutableStateListOf<Route>() }
     var showPlayer by rememberSaveable { mutableStateOf(false) }
@@ -107,7 +110,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
     // 起動時にログインがまだ有効か確かめる（期限切れならログアウトし、上のスナックバーで知らせる）
     LaunchedEffect(library) { library.checkSession() }
 
-    // id だけ分かっている作品は、作品情報が届いてから開く。届くまでの連打で同じ作品を積まない（失敗はスナックバー）
+    // Work.key だけ分かっている作品は、作品情報が届いてから開く。届くまでの連打で同じ作品を積まない（失敗はスナックバー）
     var opening by remember { mutableStateOf<Job?>(null) }
     fun selectTab(index: Int) {
         tab = index
@@ -116,11 +119,11 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
         opening?.cancel()
     }
     fun openWork(work: Work) = stack.add(Route.WorkRoute(work))
-    fun openWorkById(id: Int) {
+    fun openWorkByKey(key: String) {
         if (opening?.isActive == true) return
         opening = scope.launch {
             try {
-                openWork(library.work(id))
+                openWork(library.work(key))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -178,7 +181,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
             val top = stack.lastOrNull()
             if (top != null) {
                 val title = when (top) {
-                    is Route.WorkRoute -> top.work.sourceId
+                    is Route.WorkRoute -> top.work.sourceId.ifEmpty { top.work.title }
                     is Route.PlaylistRoute -> s.name(top.playlist)
                     is Route.SearchRoute -> top.title
                 }
@@ -224,7 +227,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when (val top = stack.lastOrNull()) {
-            is Route.WorkRoute -> WorkScreen(top.work, library, player, state, modifier, onSearch = ::openSearch, onOpenWork = ::openWorkById)
+            is Route.WorkRoute -> WorkScreen(top.work, library, player, state, modifier, onSearch = ::openSearch, onOpenWork = ::openWorkByKey)
             is Route.PlaylistRoute -> PlaylistScreen(top.model, actions, modifier)
             is Route.SearchRoute -> SearchResultsScreen(top.model, actions, modifier)
             null -> when (tab) {
@@ -232,22 +235,22 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
                 1 -> SearchScreen(search, actions, modifier)
                 2 -> PlaylistsScreen(library, onOpen = ::openPlaylist, modifier)
                 3 -> HistoryScreen(actions, modifier)
-                4 -> DownloadsScreen(library, onOpen = ::openWork, modifier)
+                4 -> DownloadsScreen(actions, local, showLocal, onShowLocal = { showLocal = it }, modifier)
                 else -> SettingsScreen(library, modifier)
             }
         }
     }
 
     if (showPlayer && state.item != null) {
-        val workId = state.item?.workId
+        val workKey = state.item?.workKey
         PlayerSheet(
             state, player, sleepTimer, settings.rewindSeconds, settings.forwardSeconds,
             onDismiss = { showPlayer = false },
-            onOpenWork = workId?.let { id ->
+            onOpenWork = workKey?.let { key ->
                 {
                     showPlayer = false
                     // 開いているのがその作品なら、閉じるだけ
-                    if ((stack.lastOrNull() as? Route.WorkRoute)?.work?.id != id) openWorkById(id)
+                    if ((stack.lastOrNull() as? Route.WorkRoute)?.work?.key != key) openWorkByKey(key)
                 }
             },
         )

@@ -37,6 +37,8 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: Language = Language.JA,
     val server: Server = Server.ORIGINAL,
+    /** asmr.one と同じ形の API を持つ手元のサーバーの URL。空なら使わない。 */
+    val localServer: String = "",
     val forwardSeconds: Int = 30,
     val rewindSeconds: Int = 5,
     val quality: StreamQuality = StreamQuality.SMOOTH,

@@ -18,6 +18,8 @@ struct WorkView: View {
     /// 開いているフォルダー（作品ルートからの相対パス。ルートは ""）
     @State private var path = ""
     @State private var error: String?
+    /// プレイリストと視聴進捗は asmr.one のもの
+    private var loggedIn: Bool { app.settings.userName != nil && !work.local }
 
     var body: some View {
         List {
@@ -63,7 +65,7 @@ struct WorkView: View {
                 }
             }
         }
-        .navigationTitle(work.sourceId)
+        .navigationTitle(work.sourceId.isEmpty ? work.title : work.sourceId)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -80,7 +82,7 @@ struct WorkView: View {
                 Button(app.strings.downloadAll, systemImage: "arrow.down.circle") {
                     if let tracks { app.library.download(work: work, tracks: tracks) }
                 }
-                if app.settings.userName != nil {
+                if loggedIn {
                     Button(app.strings.addToPlaylist, systemImage: "text.badge.plus") { showsPlaylists = true }
                     // サイトの作品ページと同じ視聴進捗。読めていなければ、押したときに読み直す。
                     // 開いた直後の失敗はアラートにせず、アイコンで示す
@@ -114,7 +116,7 @@ struct WorkView: View {
         .task(id: app.settings.userName) {
             review = nil
             reviewFailed = false
-            if app.settings.userName != nil { await loadReview() }
+            if loggedIn { await loadReview() }
         }
         .sheet(isPresented: $showsPlaylists) { PlaylistPickerSheet(work: work) }
         .sheet(isPresented: $showsDetails) { WorkDetailsSheet(work: work) }
@@ -165,7 +167,7 @@ struct WorkView: View {
                         if work.hasSubtitle { InfoLabel(text: app.strings.subtitles) }
                         ForEach(work.otherEditions, id: \.id) { edition in
                             // 作品情報が届いたらその作品ページを開く。失敗はバナーで知らせる（Library.failures）
-                            Button { Task { if let work = try? await app.library.work(id: edition.id) { push(work) } } } label: {
+                            Button { Task { if let work = try? await app.library.work(key: LocalServerKt.workKey(id: edition.id, local: work.local)) { push(work) } } } label: {
                                 Label(edition.lang, systemImage: "character.bubble").font(.subheadline)
                             }
                             .buttonStyle(.borderless)
@@ -183,7 +185,7 @@ struct WorkView: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(work.vas, id: \.id) { va in
+                    ForEach(work.vas, id: \.name) { va in
                         Button { push(SearchQuery(title: "CV: \(va.name)", keyword: "$va:\(va.name)$")) } label: {
                             Label(va.name, systemImage: "mic").font(.subheadline)
                         }
@@ -194,7 +196,7 @@ struct WorkView: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(work.tags, id: \.id) { tag in
+                    ForEach(work.tags, id: \.name) { tag in
                         let label = tag.label(language: app.settings.language)
                         Button { push(SearchQuery(title: "#\(label)", keyword: "$tag:\(tag.name)$")) } label: {
                             Text(label)

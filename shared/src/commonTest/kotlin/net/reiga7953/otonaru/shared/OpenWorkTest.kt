@@ -36,17 +36,17 @@ class OpenWorkTest {
 
     @Test
     fun opensFromTheSiteWhenOnline() = runTest {
-        assertEquals("online", library.work(7).title)
+        assertEquals("online", library.work("7").title)
     }
 
     @Test
     fun opensADownloadedWorkOffline() = runTest {
         online = false
-        assertFailsWith<IOException> { library.work(7) }
+        assertFailsWith<IOException> { library.work("7") }
 
         // ダウンロードしたときに保存した作品情報（<root>/<id>/work.json）
         SystemFileSystem.createDirectories(Path(dir, "7"))
         SystemFileSystem.sink(Path(dir, "7", "work.json")).buffered().use { it.writeString("""{"id":7,"title":"saved"}""") }
-        assertEquals("saved", library.work(7).title)
+        assertEquals("saved", library.work("7").title)
     }
 }

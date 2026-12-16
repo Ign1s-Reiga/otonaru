@@ -1,14 +1,44 @@
 import Shared
 import SwiftUI
 
+/// 端末にダウンロードした作品。ローカルサーバーを設定していれば、その作品の一覧にも切り替えられる。
 struct DownloadsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var showsLocal = false
+
+    var body: some View {
+        let server = app.settings.localServer
+        Group {
+            if showsLocal, !server.isEmpty {
+                WorkGrid(selection: .constant(nil), playlists: false) { page in try await app.library.localWorks(page: page) }
+                    .id(server)
+            } else {
+                SavedWorks()
+            }
+        }
+        .safeAreaInset(edge: .top) {
+            if !server.isEmpty {
+                Picker(app.strings.downloads, selection: $showsLocal) {
+                    Text(app.strings.thisDevice).tag(false)
+                    Text(app.strings.localServer).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.bottom, 8)
+            }
+        }
+        .navigationTitle(app.strings.downloads)
+    }
+}
+
+private struct SavedWorks: View {
     @Environment(AppModel.self) private var app
     @State private var works: [Work] = []
     @State private var deleting: Work?
     @State private var deleteFailed = false
 
     var body: some View {
-        List(works) { work in
+        List(works, id: \.key) { work in
             NavigationLink(value: work) {
                 HStack(spacing: 12) {
                     Cover(url: work.thumbnailCoverUrl)
@@ -50,7 +80,6 @@ struct DownloadsView: View {
                 )
             }
         }
-        .navigationTitle(app.strings.downloads)
         // キューの増減（開始・完了）のときだけディスクを読み直す
         .task(id: app.progress.keys.sorted()) { works = app.library.downloadedWorks() }
         .onChange(of: app.deletions) { works = app.library.downloadedWorks() }
