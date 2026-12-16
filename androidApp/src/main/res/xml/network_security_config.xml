@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- ローカルサーバーは家の中の http。IP アドレスの範囲は書けないので全体で許し、asmr.one のサーバーは https だけにする -->
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">asmr.one</domain>
+        <domain includeSubdomains="true">asmr-100.com</domain>
+        <domain includeSubdomains="true">asmr-200.com</domain>
+        <domain includeSubdomains="true">asmr-300.com</domain>
+    </domain-config>
+</network-security-config>

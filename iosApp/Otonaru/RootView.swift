@@ -86,11 +86,11 @@ struct RootView: View {
         }
     }
 
-    private func openWork(_ id: Int32) {
+    private func openWork(_ key: String) {
         showsPlayer = false
         // 失敗はバナーで知らせる（Library.failures）
         Task {
-            guard let work = try? await app.library.work(id: id) else { return }
+            guard let work = try? await app.library.work(key: key) else { return }
             paths[tab, default: NavigationPath()].append(work)
         }
     }

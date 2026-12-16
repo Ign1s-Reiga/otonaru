@@ -41,7 +41,7 @@ struct MiniPlayer: View {
 
 struct NowPlayingView: View {
     /// 再生中の作品のページを開く（シートを閉じて、今のタブに積む）
-    let openWork: (Int32) -> Void
+    let openWork: (String) -> Void
     @Environment(AppModel.self) private var app
     @Environment(PlayerModel.self) private var player
     @State private var scrub: Double?
@@ -119,8 +119,8 @@ struct NowPlayingView: View {
             }
 
             HStack(spacing: 12) {
-                if let id = player.current?.workID {
-                    Button(app.strings.openWork, systemImage: "opticaldisc") { openWork(id) }
+                if let key = player.current?.workKey {
+                    Button(app.strings.openWork, systemImage: "opticaldisc") { openWork(key) }
                         .font(.subheadline)
                         .buttonStyle(.glass)
                 }

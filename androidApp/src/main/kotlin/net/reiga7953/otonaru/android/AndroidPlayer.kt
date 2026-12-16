@@ -28,8 +28,8 @@ private fun Uri.withStreamFallback(fallback: String?): Uri =
 
 internal const val STREAM_FALLBACK = "stream_fallback"
 
-/** MediaMetadata の extras に入れる作品 id。Activity を作り直しても、再生中の作品ページを開けるように。 */
-private const val WORK_ID = "work_id"
+/** MediaMetadata の extras に入れる Work.key。Activity を作り直しても、再生中の作品ページを開けるように。 */
+private const val WORK_KEY = "work_key"
 
 /** PlaybackService の MediaSession に繋ぐ MediaController。Activity が消えても再生はサービス側で続く。 */
 class AndroidPlayer(private val context: Context) : AudioPlayer {
@@ -87,7 +87,7 @@ class AndroidPlayer(private val context: Context) : AudioPlayer {
                 artist = it.mediaMetadata.artist?.toString().orEmpty(),
                 artworkUrl = it.mediaMetadata.artworkUri?.toString().orEmpty(),
                 uri = it.localConfiguration?.uri?.toString().orEmpty(),
-                workId = it.mediaMetadata.extras?.takeIf { e -> e.containsKey(WORK_ID) }?.getInt(WORK_ID),
+                workKey = it.mediaMetadata.extras?.getString(WORK_KEY),
             )
         }
         _state.value = PlayerState(item, c.isPlaying, c.currentPosition, c.duration.coerceAtLeast(0))
@@ -125,7 +125,7 @@ class AndroidPlayer(private val context: Context) : AudioPlayer {
                 .setTitle(title)
                 .setArtist(artist)
                 .setArtworkUri(Uri.parse(artworkUrl))
-                .setExtras(workId?.let { Bundle().apply { putInt(WORK_ID, it) } })
+                .setExtras(workKey?.let { Bundle().apply { putString(WORK_KEY, it) } })
                 .build()
         )
         .build()

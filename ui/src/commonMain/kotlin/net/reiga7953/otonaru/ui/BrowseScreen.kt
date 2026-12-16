@@ -224,16 +224,23 @@ fun SearchScreen(model: BrowseModel, actions: WorkActions, modifier: Modifier = 
 /**
  * 作品の一覧。[header]（並び順など）の下にカードを並べる。カードは長押しか右クリックでメニューを出す。
  * ログイン中は作品を選んでプレイリストにまとめて追加でき、選んでいる間は [header] の代わりに選択バーを出す。
+ * asmr.one のプレイリストに入れられない一覧（ローカルサーバー）では [playlists] を false にする。
  */
 @Composable
-fun WorksPane(model: BrowseModel, actions: WorkActions, modifier: Modifier = Modifier, header: @Composable () -> Unit = {}) {
+fun WorksPane(
+    model: BrowseModel,
+    actions: WorkActions,
+    modifier: Modifier = Modifier,
+    playlists: Boolean = true,
+    header: @Composable () -> Unit = {},
+) {
     val s = LocalStrings.current
     val settings by actions.library.settings.collectAsState()
-    val loggedIn = settings.userName != null
+    val canAdd = playlists && settings.userName != null
     val selection = model.selection
     var addingSelection by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf<Work?>(null) }
-    LaunchedEffect(loggedIn) { if (!loggedIn) model.stopSelecting() }
+    LaunchedEffect(canAdd) { if (!canAdd) model.stopSelecting() }
     PlatformBackHandler(enabled = selection != null) { model.stopSelecting() }
     adding?.let { PlaylistPickerDialog(actions.library, it, onDismiss = { adding = null }) }
     if (addingSelection && selection != null) {
@@ -254,7 +261,7 @@ fun WorksPane(model: BrowseModel, actions: WorkActions, modifier: Modifier = Mod
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { header() }
-                if (loggedIn) {
+                if (canAdd) {
                     TextButton(onClick = model::startSelecting, Modifier.padding(end = 8.dp)) {
                         Icon(Icons.Filled.Checklist, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -263,7 +270,7 @@ fun WorksPane(model: BrowseModel, actions: WorkActions, modifier: Modifier = Mod
                 }
             }
         }
-        WorksGrid(model, actions, onAdd = if (loggedIn) ({ adding = it }) else null)
+        WorksGrid(model, actions, onAdd = if (canAdd) ({ adding = it }) else null)
     }
 }
 
@@ -329,7 +336,7 @@ private fun OrderChips(model: BrowseModel) {
     }
 }
 
-/** 作品カードのグリッド。末尾が見えたら次のページを読む。選んでいる間は、押すと開かずに選ぶ。[onAdd] はログイン中だけ渡す。 */
+/** 作品カードのグリッド。末尾が見えたら次のページを読む。選んでいる間は、押すと開かずに選ぶ。[onAdd] はプレイリストを使えるときだけ渡す。 */
 @Composable
 private fun WorksGrid(model: BrowseModel, actions: WorkActions, onAdd: ((Work) -> Unit)?) {
     LazyVerticalGrid(

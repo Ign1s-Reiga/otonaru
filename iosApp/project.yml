@@ -22,6 +22,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
+        # ローカルサーバー（家の中の http）。IP アドレスと .local の名前だけが対象で、ほかは https のまま
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: 設定したローカルサーバーの作品を読み込むために使います
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
     settings:

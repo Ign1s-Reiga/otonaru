@@ -61,6 +61,7 @@ fun SettingsScreen(library: Library, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     var showLogin by rememberSaveable { mutableStateOf(false) }
     var showFilter by rememberSaveable { mutableStateOf(false) }
+    var showLocalServer by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
         SectionTitle(s.account)
@@ -84,6 +85,11 @@ fun SettingsScreen(library: Library, modifier: Modifier = Modifier) {
         SectionTitle(s.general)
         ChoiceRow(s.languageLabel, Language.entries, settings.language, { it.label }, library::setLanguage)
         ChoiceRow(s.server, Server.entries, settings.server, { it.label }, library::setServer)
+        ListItem(
+            headlineContent = { Text(s.localServer) },
+            supportingContent = { Text(settings.localServer.ifEmpty { s.notSet }) },
+            modifier = Modifier.clickable { showLocalServer = true },
+        )
         ChoiceRow(s.theme, ThemeMode.entries, settings.theme, s::label, library::setTheme)
 
         SectionTitle(s.searchSettings)
@@ -101,6 +107,40 @@ fun SettingsScreen(library: Library, modifier: Modifier = Modifier) {
 
     if (showLogin) LoginDialog(library, onDismiss = { showLogin = false })
     if (showFilter) FilterDialog(library, settings.globalFilter, onSave = library::setGlobalFilter, onDismiss = { showFilter = false })
+    if (showLocalServer) LocalServerDialog(settings.localServer, onSave = library::setLocalServer, onDismiss = { showLocalServer = false })
+}
+
+/** [onSave] が false（URL として読めない）なら閉じずに知らせる。 */
+@Composable
+private fun LocalServerDialog(current: String, onSave: (String) -> Boolean, onDismiss: () -> Unit) {
+    val s = LocalStrings.current
+    var url by rememberSaveable { mutableStateOf(current) }
+    var invalid by remember { mutableStateOf(false) }
+    fun save() {
+        if (onSave(url)) onDismiss() else invalid = true
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(s.localServer) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(s.localServerHint, style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it; invalid = false },
+                    label = { Text("URL") },
+                    singleLine = true,
+                    isError = invalid,
+                    supportingText = if (invalid) ({ Text(s.invalidUrl) }) else null,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { save() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { save() }) { Text(s.save) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
+    )
 }
 
 @Composable

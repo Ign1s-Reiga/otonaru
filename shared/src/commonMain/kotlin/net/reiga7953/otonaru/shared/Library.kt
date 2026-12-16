@@ -42,7 +42,7 @@ import kotlinx.io.writeString
 /**
  * 画面から使う唯一の入口。API・オフライン保存・ダウンロードキューをまとめる。
  *
- * 保存レイアウト: `<root>/<workId>/{work.json, tracks.json, <フォルダ>/<ファイル>}`。
+ * 保存レイアウト: `<root>/<Work.key>/{work.json, tracks.json, <フォルダ>/<ファイル>}`。
  * 設定は他アプリから読めない場所に置けるよう `<configDir>/settings.json` に分ける。
  */
 class Library internal constructor(
@@ -54,6 +54,8 @@ class Library internal constructor(
     constructor(rootPath: String, configDir: String) : this(rootPath, configDir, AsmrApi())
     constructor(rootPath: String) : this(rootPath, rootPath)
 
+    /** ローカルサーバー用。asmr.one のトークンを渡さないよう、[api] とは分ける。 */
+    private val localApi = AsmrApi(baseUrl = "", client = api.client)
     private val root = Path(rootPath)
     private val settingsFile = Path(configDir, SETTINGS_FILE_NAME)
     // 音声は数百 MB になるので、HTTP キャッシュ付きの API 用クライアントとは分ける（キャッシュがメモリに溜め込まないように）
@@ -71,7 +73,7 @@ class Library internal constructor(
 
     /** API の失敗（ログインを除く）とログインの期限切れ。画面はトースト（スナックバー・バナー）で知らせる。続けて失敗したら最後の 1 件だけ残す。 */
     val failures: SharedFlow<ApiFailure> = _failures.asSharedFlow()
-    private val workJobs = MutableStateFlow<Map<Int, Job>>(emptyMap())
+    private val workJobs = MutableStateFlow<Map<String, Job>>(emptyMap())
     private val suggestionLock = Mutex()
     private var suggestionLoad: Deferred<SuggestionIndex>? = null
     private var suggestionLoadFailed = time.markNow()
@@ -107,6 +109,13 @@ class Library internal constructor(
     fun setTheme(theme: ThemeMode) = updateSettings { it.copy(theme = theme) }
     fun setLanguage(language: Language) = updateSettings { it.copy(language = language) }
     fun setServer(server: Server) = updateSettings { it.copy(server = server) }
+    /** [url] が URL として読めなければ変えずに false を返す。空なら使うのをやめる。 */
+    fun setLocalServer(url: String): Boolean {
+        val normalized = normalizeServerUrl(url) ?: return false
+        updateSettings { it.copy(localServer = normalized) }
+        return true
+    }
+
     fun setForwardSeconds(seconds: Int) = updateSettings { it.copy(forwardSeconds = seconds) }
     fun setRewindSeconds(seconds: Int) = updateSettings { it.copy(rewindSeconds = seconds) }
     fun setQuality(quality: StreamQuality) = updateSettings { it.copy(quality = quality) }
@@ -185,17 +194,18 @@ class Library internal constructor(
     suspend fun review(work: Work): Work = request { api.work(work.id) }
 
     /**
-     * id だけ分かっている作品（別言語版・再生中の作品）を開くための作品情報。
+     * [Work.key] だけ分かっている作品（別言語版・再生中の作品）を開くための作品情報。
      * 通信できなければダウンロードしたときに保存した情報を使う（オフラインでも再生中の作品を開けるように）。
      */
     @Throws(Exception::class)
-    suspend fun work(id: Int): Work = reporting {
+    suspend fun work(key: String): Work = reporting {
+        val id = key.removePrefix(LOCAL_PREFIX).toInt()
         try {
-            withAuthRetry { api.work(id) }
+            if (key.startsWith(LOCAL_PREFIX)) localServer().localWork(id).fromLocalServer(localApi.baseUrl) else withAuthRetry { api.work(id) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val saved = Path(root, id.toString(), WORK_FILE)
+            val saved = Path(root, key, WORK_FILE)
             if (SystemFileSystem.exists(saved)) AsmrJson.decodeFromString<Work>(readText(saved)) else throw e
         }
     }
@@ -213,6 +223,15 @@ class Library internal constructor(
     @Throws(Exception::class)
     suspend fun works(page: Int, order: Order, keyword: String?): WorksPage =
         request { api.works(page, order, searchKeyword(settings.value.globalFilter, keyword)) }
+
+    /** ローカルサーバーの作品。サーバーの既定の順に並ぶ。 */
+    @Throws(Exception::class)
+    suspend fun localWorks(page: Int): WorksPage = reporting { localServer().works(page, order = null).fromLocalServer(localApi.baseUrl, page) }
+
+    private fun localServer(): AsmrApi = localApi.also { check(it.baseUrl.isNotEmpty()) { "ローカルサーバーが設定されていません" } }
+
+    private suspend fun tracksJson(work: Work): String =
+        if (work.local) localServer().tracksJson(work.id) else withAuthRetry { api.tracksJson(work.id) }
 
     // --- プレイリスト（asmr.one アカウントと同期。要ログイン） ---
 
@@ -311,18 +330,19 @@ class Library internal constructor(
     suspend fun tracks(work: Work): List<Track> = reporting {
         val cache = Path(workDir(work), TRACKS_FILE)
         val json = try {
-            withAuthRetry { api.tracksJson(work.id) }.also { if (SystemFileSystem.exists(workDir(work))) writeText(cache, it) }
+            tracksJson(work).also { if (SystemFileSystem.exists(workDir(work))) writeText(cache, it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             if (SystemFileSystem.exists(cache)) readText(cache) else throw e
         }
-        parseTracks(json)
+        parseTracks(json, localApi.baseUrl.takeIf { work.local })
     }
 
     private fun apply(settings: Settings) {
         api.baseUrl = settings.server.url
         api.token = settings.token
+        localApi.baseUrl = settings.localServer
     }
 
     /** 再生に使う URI。ダウンロード済みならローカルパス、なければ設定の品質に合わせた配信 URL。 */
@@ -353,7 +373,7 @@ class Library internal constructor(
                 // 直前に詳細画面で取った応答が HTTP キャッシュにあるので、通常は通信しない。
                 // 失敗しても詳細画面がオンラインで開ければ足りるので握りつぶす
                 try {
-                    writeText(tracksFile, api.tracksJson(work.id))
+                    writeText(tracksFile, tracksJson(work))
                 } catch (_: Exception) {
                 }
             }
@@ -388,22 +408,22 @@ class Library internal constructor(
     @Throws(IOException::class)
     fun deleteDownload(work: Work, track: Track) = notifyingDeletion {
         SystemFileSystem.delete(fileOf(work, track), mustExist = false)
-        val busy = workJobs.value[work.id]?.children?.any() == true
+        val busy = workJobs.value[work.key]?.children?.any() == true
         if (!busy && !hasAudio(workDir(work))) deleteRecursively(workDir(work))
     }
 
     /** 作品のダウンロードを止め、終わるのを待ってからフォルダーごと消す。止めずに消すと、順番待ちの曲がフォルダーを作り直す。 */
     @Throws(Exception::class)
     suspend fun deleteWork(work: Work) = notifyingDeletion {
-        workJobs.value[work.id]?.cancelAndJoin()
-        workJobs.update { it - work.id }
+        workJobs.value[work.key]?.cancelAndJoin()
+        workJobs.update { it - work.key }
         deleteRecursively(workDir(work))
     }
 
     // 作品ごとのダウンロードの親。削除のときに、走っている曲も順番待ちの曲もまとめて止める
     private fun workJob(work: Work): Job = workJobs.updateAndGet { jobs ->
-        if (jobs[work.id]?.isActive == true) jobs else jobs + (work.id to SupervisorJob(scope.coroutineContext[Job]))
-    }.getValue(work.id)
+        if (jobs[work.key]?.isActive == true) jobs else jobs + (work.key to SupervisorJob(scope.coroutineContext[Job]))
+    }.getValue(work.key)
 
     // 途中で失敗しても消えた分はあるので、画面には必ず読み直させる
     private inline fun notifyingDeletion(block: () -> Unit) = try {
@@ -426,7 +446,7 @@ class Library internal constructor(
     private fun setProgress(id: String, value: Float) =
         _progress.update { if (it[id] == value) it else it + (id to value) }
 
-    private fun workDir(work: Work) = Path(root, work.id.toString())
+    private fun workDir(work: Work) = Path(root, work.key)
 
     private fun fileOf(work: Work, track: Track) =
         Path(workDir(work), *track.folder.split('/').filter { it.isNotEmpty() }.map(::safeName).toTypedArray(), fileName(track))
@@ -456,7 +476,7 @@ internal fun searchKeyword(filter: String, keyword: String?): String? =
 /** 置き換えが起きた名前は別トラックと衝突しうるので、トラック ID を前に付けて一意にする。 */
 internal fun fileName(track: Track): String {
     val safe = safeName(track.title)
-    return if (safe == track.title) safe else "${track.id.substringAfterLast('/')}_$safe"
+    return if (safe == track.title) safe else "${safeName(track.id.substringAfterLast('/'))}_$safe"
 }
 
 /** Windows / iOS で使えない文字を置き換える。 */

@@ -1,5 +1,6 @@
 package net.reiga7953.otonaru.ui
 
+import net.reiga7953.otonaru.shared.workKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -93,12 +94,12 @@ fun WorkScreen(
     /** タグ・CV・サークルを押したとき。title は画面上部の表示、keyword は検索条件。 */
     onSearch: (title: String, keyword: String) -> Unit,
     /** 別言語版を押したとき。その作品のページを開く。 */
-    onOpenWork: (id: Int) -> Unit,
+    onOpenWork: (key: String) -> Unit,
 ) {
-    var tracks by remember(work.id) { mutableStateOf<List<Track>?>(null) }
-    var error by remember(work.id) { mutableStateOf<String?>(null) }
+    var tracks by remember(work.key) { mutableStateOf<List<Track>?>(null) }
+    var error by remember(work.key) { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(work.id, attempt) {
+    LaunchedEffect(work.key, attempt) {
         error = null
         try {
             tracks = library.tracks(work)
@@ -110,15 +111,17 @@ fun WorkScreen(
     }
     val progress by library.progress.collectAsState()
     val settings by library.settings.collectAsState()
+    // プレイリストと視聴進捗は asmr.one のもの
+    val loggedIn = settings.userName != null && !work.local
     var showPlaylists by remember { mutableStateOf(false) }
     val s = LocalStrings.current
     if (showPlaylists) PlaylistPickerDialog(library, work, onDismiss = { showPlaylists = false })
 
     // 視聴進捗（ログイン中だけ）。サイトと同じく作品情報を取り直して、今の進捗と評価・感想を得る
     val scope = rememberCoroutineScope()
-    var review by remember(work.id) { mutableStateOf<Work?>(null) }
-    var progressMenu by remember(work.id) { mutableStateOf(false) }
-    var reviewLoading by remember(work.id) { mutableStateOf(false) }
+    var review by remember(work.key) { mutableStateOf<Work?>(null) }
+    var progressMenu by remember(work.key) { mutableStateOf(false) }
+    var reviewLoading by remember(work.key) { mutableStateOf(false) }
     // 失敗はスナックバーで知らせる（Library.failures）。読めていなくてもボタンは押せて、押せば読み直す（読んでいる間だけ押せない）
     suspend fun loadReview(): Boolean = try {
         reviewLoading = true
@@ -131,9 +134,9 @@ fun WorkScreen(
     } finally {
         reviewLoading = false
     }
-    LaunchedEffect(work.id, settings.userName) {
+    LaunchedEffect(work.key, settings.userName) {
         review = null
-        if (settings.userName != null) loadReview()
+        if (loggedIn) loadReview()
     }
     fun openProgressMenu() {
         if (review != null) progressMenu = true else if (!reviewLoading) scope.launch { progressMenu = loadReview() }
@@ -158,7 +161,7 @@ fun WorkScreen(
         list.orEmpty().filter { library.localPath(work, it) != null }.mapTo(HashSet()) { it.id }
     }
     // 作品のフォルダー階層をたどる。戻る操作は、作品を閉じる前にまず上のフォルダーへ
-    var path by remember(work.id) { mutableStateOf("") }
+    var path by remember(work.key) { mutableStateOf("") }
     val folder = list?.folder(path)
     PlatformBackHandler(enabled = folder?.parent != null) { path = folder?.parent.orEmpty() }
     fun play(queue: List<Track>, index: Int) = player.play(library.queue(work, queue), index)
@@ -176,7 +179,7 @@ fun WorkScreen(
                         Icon(Icons.Filled.Download, contentDescription = null)
                         Text(s.downloadAll)
                     }
-                    if (settings.userName != null) {
+                    if (loggedIn) {
                         OutlinedButton(onClick = { showPlaylists = true }) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
                             Text(s.addToPlaylist)
@@ -273,7 +276,7 @@ private val WIDE_WIDTH = 720.dp
 private val WIDE_COVER_WIDTH = 360.dp
 
 @Composable
-private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit, onOpenWork: (Int) -> Unit, wide: Boolean, actions: (@Composable () -> Unit)?) {
+private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit, onOpenWork: (String) -> Unit, wide: Boolean, actions: (@Composable () -> Unit)?) {
     Box(Modifier.padding(16.dp)) {
         val cover = @Composable { modifier: Modifier ->
             AsyncImage(
@@ -308,7 +311,7 @@ private fun WorkHeader(work: Work, onSearch: (String, String) -> Unit, onOpenWor
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WorkInfo(work: Work, onSearch: (String, String) -> Unit, onOpenWork: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun WorkInfo(work: Work, onSearch: (String, String) -> Unit, onOpenWork: (String) -> Unit, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val language = s.language
     var showDetails by remember { mutableStateOf(false) }
@@ -332,7 +335,7 @@ private fun WorkInfo(work: Work, onSearch: (String, String) -> Unit, onOpenWork:
             if (work.hasSubtitle) InfoLabel(s.subtitles)
             work.otherEditions.forEach { edition ->
                 AssistChip(
-                    onClick = { onOpenWork(edition.id) },
+                    onClick = { onOpenWork(workKey(edition.id, work.local)) },
                     label = { Text(edition.lang) },
                     leadingIcon = { Icon(Icons.Filled.Translate, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
                 )

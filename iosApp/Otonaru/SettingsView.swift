@@ -14,6 +14,7 @@ private let seekOptions: [Int32] = [5, 10, 15, 30]
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var showsLogin = false
+    @State private var localServer = ""
     @State private var filter = ""
     @State private var filterSuggestions: [Suggestion] = []
     @FocusState private var filterFocused: Bool
@@ -42,6 +43,18 @@ struct SettingsView: View {
                 Picker(s.theme, selection: binding(\.theme, app.library.setTheme(theme:))) {
                     ForEach(ThemeMode.all, id: \.self) { Text(s.label($0)).tag($0) }
                 }
+            }
+
+            Section {
+                TextField("http://192.168.1.10:8888", text: $localServer)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .onSubmit(saveLocalServer)
+            } header: {
+                Text(s.localServer)
+            } footer: {
+                Text(s.localServerHint)
             }
 
             Section {
@@ -79,8 +92,23 @@ struct SettingsView: View {
         }
         .navigationTitle(s.settings)
         .sheet(isPresented: $showsLogin) { LoginSheet() }
-        .onAppear { filter = app.settings.globalFilter }
-        .onDisappear(perform: saveFilter)
+        .onAppear {
+            filter = app.settings.globalFilter
+            localServer = app.settings.localServer
+        }
+        .onChange(of: app.settings.localServer) { localServer = $1 } // 保存すると http:// などが補われる
+        .onDisappear {
+            saveFilter()
+            saveLocalServer()
+        }
+    }
+
+    /// 確定（改行）か画面を離れたときに保存する。URL として読めなければ、変えずにバナーで知らせる
+    private func saveLocalServer() {
+        guard localServer != app.settings.localServer else { return }
+        if !app.library.setLocalServer(url: localServer) {
+            app.show(app.strings.invalidUrl, symbol: "exclamationmark.triangle")
+        }
     }
 
     private func saveFilter() {

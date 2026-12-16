@@ -24,7 +24,7 @@ class WorkActions(
     val notify: (String) -> Unit,
 )
 
-/** カードの長押しか右クリックで出すメニュー。[onAdd] と [onSelect] はログイン中だけ渡す。 */
+/** カードの長押しか右クリックで出すメニュー。[onAdd] と [onSelect] はプレイリストを使えるときだけ渡す。 */
 @Composable
 internal fun WorkMenu(work: Work, actions: WorkActions, expanded: Boolean, onDismiss: () -> Unit, onAdd: (() -> Unit)?, onSelect: (() -> Unit)?) {
     val s = LocalStrings.current
@@ -49,5 +49,5 @@ internal fun WorkMenu(work: Work, actions: WorkActions, expanded: Boolean, onDis
  */
 internal fun Library.queue(work: Work, tracks: List<Track>): List<QueueItem> = tracks.map { track ->
     val fallback = track.streamUrl.takeIf { localPath(work, track) != null }
-    QueueItem(track.id, track.title, work.name, work.mainCoverUrl, playbackUri(work, track), fallback, work.id)
+    QueueItem(track.id, track.title, work.name, work.mainCoverUrl, playbackUri(work, track), fallback, work.key)
 }

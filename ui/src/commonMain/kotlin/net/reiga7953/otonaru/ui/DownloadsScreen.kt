@@ -1,5 +1,14 @@
 package net.reiga7953.otonaru.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.background
 import androidx.compose.runtime.setValue
@@ -37,8 +46,40 @@ import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.shared.Work
 import coil3.compose.AsyncImage
 
+/** 端末にダウンロードした作品。ローカルサーバーを設定していれば、その作品の一覧（[local]）にも切り替えられる。 */
 @Composable
-fun DownloadsScreen(library: Library, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
+fun DownloadsScreen(actions: WorkActions, local: BrowseModel, showLocal: Boolean, onShowLocal: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
+    val settings by actions.library.settings.collectAsState()
+    if (settings.localServer.isEmpty()) {
+        SavedWorks(actions.library, actions.open, modifier)
+        return
+    }
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            SingleChoiceSegmentedButtonRow {
+                listOf(false to s.thisDevice, true to s.localServer).forEachIndexed { index, (value, label) ->
+                    SegmentedButton(
+                        selected = showLocal == value,
+                        onClick = { onShowLocal(value) },
+                        shape = SegmentedButtonDefaults.itemShape(index, 2),
+                    ) { Text(label) }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            if (showLocal) IconButton(onClick = { local.search() }) { Icon(Icons.Filled.Refresh, contentDescription = s.reload) }
+        }
+        if (showLocal) {
+            LaunchedEffect(local) { if (!local.started) local.search() }
+            WorksPane(local, actions, playlists = false)
+        } else {
+            SavedWorks(actions.library, actions.open)
+        }
+    }
+}
+
+@Composable
+private fun SavedWorks(library: Library, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
     val progress by library.progress.collectAsState()
     val deletions by library.deletions.collectAsState()
     // キューの増減（開始・完了）と削除のときだけディスクを読み直す
@@ -53,7 +94,7 @@ fun DownloadsScreen(library: Library, onOpen: (Work) -> Unit, modifier: Modifier
         return
     }
     LazyColumn(modifier.fillMaxSize()) {
-        items(works, key = { it.id }) { work ->
+        items(works, key = { it.key }) { work ->
             ListItem(
                 headlineContent = { Text(work.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 supportingContent = { Text(work.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },

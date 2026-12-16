@@ -1,5 +1,6 @@
 package net.reiga7953.otonaru.shared
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.EncodeDefault
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -36,6 +37,7 @@ enum class Order(val key: String) {
 internal val AsmrJson = Json {
     ignoreUnknownKeys = true
     coerceInputValues = true
+    isLenient = true // ローカルサーバーには、文字列の id を数字で返すものがある
 }
 
 fun defaultHttpClient(): HttpClient = HttpClient { apiDefaults() }
@@ -97,12 +99,15 @@ class AsmrApi(
         if (e.response.status == HttpStatusCode.Unauthorized) false else throw e
     }
 
-    suspend fun works(page: Int = 1, order: Order = Order.NEWEST, keyword: String? = null): WorksPage {
+    /** [order] が null ならサーバーの既定の順（並び順の名前はサーバーで違い、Kikoeru は知らない名前を断る）。 */
+    suspend fun works(page: Int = 1, order: Order? = Order.NEWEST, keyword: String? = null): WorksPage {
         val url = URLBuilder(baseUrl).apply {
             if (keyword.isNullOrBlank()) appendPathSegments("api", "works")
             else appendPathSegments("api", "search", keyword.trim())
-            parameters.append("order", order.key)
-            parameters.append("sort", "desc")
+            if (order != null) {
+                parameters.append("order", order.key)
+                parameters.append("sort", "desc")
+            }
             parameters.append("page", page.toString())
             parameters.append("subtitle", "0")
             worksPageSize?.let { parameters.append("pageSize", it.toString()) }
@@ -224,6 +229,15 @@ class AsmrApi(
         params.forEach { (key, value) -> parameters.append(key, value.toString()) }
     }.buildString()
 
+    /** ローカルサーバーの作品情報。Kikoeru の workInfo は RJ 番号しか取らないので、読めなければ番号で引ける work から読む。 */
+    suspend fun localWork(id: Int): Work = try {
+        work(id)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "work", id.toString()) }.buildString()).body()
+    }
+
     /** 候補に使う全件の一覧（/api/tags/ など）。サイトの検索欄と同じく、まとめて取って手元で絞り込む。タグとサークルは 4 時間キャッシュされる。 */
     internal suspend fun names(kind: SuggestionKind): List<NamedEntry> =
         client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "${kind.namespace}s", "") }.buildString()).body()
@@ -304,4 +318,8 @@ private class ReviewRequest(
     val progress: String?,
 )
 
-fun parseTracks(json: String): List<Track> = AsmrJson.decodeFromString<List<TrackNode>>(json).audioTracks()
+/** [localServer] は、その URL のローカルサーバーの応答のときだけ渡す。 */
+internal fun parseTracks(json: String, localServer: String? = null): List<Track> {
+    val nodes = AsmrJson.decodeFromString<List<TrackNode>>(json)
+    return (if (localServer == null) nodes else nodes.map { it.fromLocalServer(localServer) }).audioTracks()
+}
