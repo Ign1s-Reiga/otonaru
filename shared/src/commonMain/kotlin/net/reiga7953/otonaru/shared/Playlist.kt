@@ -19,6 +19,9 @@ data class Playlist(
     /** サイトが自動で作る消せないプレイリスト（お気に入り・マーク済み）。 */
     val isSystem: Boolean get() = name.startsWith(SYSTEM_PREFIX)
 
+    /** [user] が名前の変更や削除をできるか。一覧には他の人のプレイリスト（お気に入りに入れたもの）も混ざる。 */
+    fun isEditableBy(user: String?): Boolean = !isSystem && userName.isNotEmpty() && userName.equals(user, ignoreCase = true)
+
     companion object {
         const val SYSTEM_PREFIX = "__SYS_PLAYLIST_"
         const val LIKED = "__SYS_PLAYLIST_LIKED"

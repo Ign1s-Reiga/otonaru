@@ -181,6 +181,27 @@ class AsmrApi(
         }
     }
 
+    /**
+     * 名前だけを変える。サイトの編集と同じ API は公開範囲と説明も一緒に書き換えるので、先に今の値を読んで送り直す。
+     * 読めなければ（項目が無いときも）送らずに失敗させ、サイトで付けた説明を消さない。
+     */
+    suspend fun renamePlaylist(id: String, name: String) {
+        val current: PlaylistMetadata = client.get(url("get-playlist-metadata", "id" to id)) { auth() }.body()
+        client.post(url("edit-playlist-metadata")) {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(EditPlaylistRequest(id, PlaylistMetadata(name, current.privacy, current.description)))
+        }
+    }
+
+    suspend fun deletePlaylist(id: String) {
+        client.post(url("delete-playlist")) {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(DeletePlaylistRequest(id))
+        }
+    }
+
     suspend fun setInPlaylist(id: String, workId: Int, include: Boolean) {
         client.post(url(if (include) "add-works-to-playlist" else "remove-works-from-playlist")) {
             auth()
@@ -238,6 +259,16 @@ private class CreatePlaylistRequest(
     val description: String,
     val works: List<Int>,
 )
+
+/** プレイリストの編集で読み書きする項目。書き戻すものなので、応答に無いときに既定値で埋めない。 */
+@Serializable
+private class PlaylistMetadata(val name: String, val privacy: Int, val description: String?)
+
+@Serializable
+private class EditPlaylistRequest(val id: String, val data: PlaylistMetadata)
+
+@Serializable
+private class DeletePlaylistRequest(val id: String)
 
 @Serializable
 private class PlaylistWorksRequest(val id: String, val works: List<Int>)

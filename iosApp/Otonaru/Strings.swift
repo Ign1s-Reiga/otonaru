@@ -38,6 +38,10 @@ struct Strings {
     let requestFailed: String
     let sleepTimer, sleepOff, sleepEndOfTrack: String
     let openWork: String
+    let more: String
+    let save: String
+    let deletePlaylistConfirm: String
+    let rename: String
     let sleepMinutes: (Int) -> String
     let sessionExpired: String
 
@@ -81,6 +85,10 @@ struct Strings {
         requestFailed: "通信に失敗しました",
         sleepTimer: "スリープタイマー", sleepOff: "オフ", sleepEndOfTrack: "この曲の終わりまで",
         openWork: "作品ページへ",
+        more: "その他",
+        save: "保存",
+        deletePlaylistConfirm: "このプレイリストを asmr.one から削除しますか？元に戻せません",
+        rename: "名前を変更",
         sleepMinutes: { "\($0) 分" },
         sessionExpired: "ログインの有効期限が切れました。もう一度ログインしてください"
     )
@@ -125,6 +133,10 @@ struct Strings {
         requestFailed: "Request failed",
         sleepTimer: "Sleep timer", sleepOff: "Off", sleepEndOfTrack: "End of track",
         openWork: "Go to work",
+        more: "More",
+        save: "Save",
+        deletePlaylistConfirm: "Delete this playlist from asmr.one? This cannot be undone.",
+        rename: "Rename",
         sleepMinutes: { "\($0) min" },
         sessionExpired: "Your login has expired. Please log in again."
     )
@@ -169,6 +181,10 @@ struct Strings {
         requestFailed: "请求失败",
         sleepTimer: "睡眠定时", sleepOff: "关闭", sleepEndOfTrack: "播放完本曲",
         openWork: "查看作品",
+        more: "更多",
+        save: "保存",
+        deletePlaylistConfirm: "要从 asmr.one 删除此播放列表吗？此操作无法撤销。",
+        rename: "重命名",
         sleepMinutes: { "\($0) 分钟" },
         sessionExpired: "登录已过期，请重新登录"
     )

@@ -1,5 +1,7 @@
 package net.reiga7953.otonaru.ui
 
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.foundation.clickable
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
@@ -158,7 +160,15 @@ fun PlaylistsScreen(library: Library, onOpen: (Playlist) -> Unit, modifier: Modi
         )
     }
 
-    if (showCreate) CreatePlaylistDialog(library, onCreated = { model.load(1) }, onDismiss = { showCreate = false })
+    if (showCreate) {
+        PlaylistNameDialog(
+            title = s.newPlaylist,
+            initial = "",
+            confirm = s.create,
+            onSubmit = { library.createPlaylist(it); model.load(1) },
+            onDismiss = { showCreate = false },
+        )
+    }
 }
 
 /**
@@ -446,16 +456,45 @@ fun PlaylistPickerDialog(library: Library, work: Work, onDismiss: () -> Unit) {
     )
 }
 
+/** 自分のプレイリストを開いているとき、画面の上に出す名前の変更と削除。 */
 @Composable
-private fun CreatePlaylistDialog(library: Library, onCreated: () -> Unit, onDismiss: () -> Unit) {
+fun PlaylistActions(library: Library, playlist: Playlist, onRenamed: (Playlist) -> Unit, onDeleted: () -> Unit) {
+    val s = LocalStrings.current
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    IconButton(onClick = { renaming = true }) { Icon(Icons.Filled.Edit, contentDescription = s.rename) }
+    IconButton(onClick = { deleting = true }) { Icon(Icons.Outlined.Delete, contentDescription = s.delete) }
+    if (renaming) {
+        PlaylistNameDialog(
+            title = s.rename,
+            initial = playlist.name,
+            confirm = s.save,
+            onSubmit = { onRenamed(library.renamePlaylist(playlist, it)) },
+            onDismiss = { renaming = false },
+        )
+    }
+    if (deleting) {
+        DeleteDialog(
+            s.deletePlaylistConfirm,
+            onDelete = { library.deletePlaylist(playlist) },
+            onDismiss = { deleting = false },
+            onDeleted = onDeleted,
+            failure = s.requestFailed,
+        )
+    }
+}
+
+/** プレイリストの名前を決める（新規作成と名前の変更）。終わるまで閉じず、失敗したらダイアログに残して知らせる。 */
+@Composable
+private fun PlaylistNameDialog(title: String, initial: String, confirm: String, onSubmit: suspend (String) -> Unit, onDismiss: () -> Unit) {
     val s = LocalStrings.current
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf(initial) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(s.newPlaylist) },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -464,13 +503,12 @@ private fun CreatePlaylistDialog(library: Library, onCreated: () -> Unit, onDism
         },
         confirmButton = {
             TextButton(
-                enabled = !busy && name.isNotBlank(),
+                enabled = !busy && name.isNotBlank() && name.trim() != initial,
                 onClick = {
                     busy = true
                     scope.launch {
                         try {
-                            library.createPlaylist(name)
-                            onCreated()
+                            onSubmit(name)
                             onDismiss()
                         } catch (e: CancellationException) {
                             throw e
@@ -481,7 +519,7 @@ private fun CreatePlaylistDialog(library: Library, onCreated: () -> Unit, onDism
                         }
                     }
                 },
-            ) { Text(s.create) }
+            ) { Text(confirm) }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(s.cancel) } },
     )

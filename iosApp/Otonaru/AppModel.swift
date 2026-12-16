@@ -19,6 +19,8 @@ final class AppModel {
     /// 削除のたびに増える。削除は progress を動かさないので、画面はこれも見て読み直す
     private(set) var deletions = 0
     private(set) var settings: Settings
+    /// プレイリストの名前を変えたか消した回数。一覧の画面は裏に残っているので、これを見て読み直す
+    var playlistEdits = 0
     /// 数秒だけ出すバナーの文言と SF Symbol（API の失敗と、まとめて追加したなどの知らせ）
     private(set) var failureMessage: String?
     private(set) var failureSymbol = "wifi.exclamationmark"

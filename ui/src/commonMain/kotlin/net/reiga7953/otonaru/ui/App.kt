@@ -61,7 +61,10 @@ fun ThemeMode.isDark(): Boolean = when (this) {
 /** タブの上に積む画面。戻ると 1 つ前に戻る（タグから検索 → 戻ると作品詳細、など）。 */
 private sealed interface Route {
     class WorkRoute(val work: Work) : Route
-    class PlaylistRoute(val playlist: Playlist, val model: BrowseModel) : Route
+    class PlaylistRoute(playlist: Playlist, val model: BrowseModel) : Route {
+        /** 名前を変えたら差し替える。 */
+        var playlist by mutableStateOf(playlist)
+    }
     class SearchRoute(val title: String, val model: BrowseModel) : Route
 }
 
@@ -144,6 +147,11 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
                     navigationIcon = {
                         IconButton(onClick = { stack.removeLast() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.back)
+                        }
+                    },
+                    actions = {
+                        if (top is Route.PlaylistRoute && top.playlist.isEditableBy(settings.userName)) {
+                            PlaylistActions(library, top.playlist, onRenamed = { top.playlist = it }, onDeleted = { stack.remove(top) })
                         }
                     },
                 )
