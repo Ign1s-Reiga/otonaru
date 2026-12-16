@@ -103,6 +103,7 @@ struct PlaylistsView: View {
             // 失敗したときは覚えず、次に開いたときにもう一度読み込む
             if error == nil { loadedFor = user }
         }
+        .onChange(of: app.playlistEdits) { Task { await load() } }
     }
 
     /// 次のページで失敗したときのやり直し。最後の 1 件はもう出ているので、スクロールしても読み直さない
@@ -196,14 +197,61 @@ private struct PlaylistCard: View {
     }
 }
 
-/// プレイリストの中身。ホームと同じ作品グリッドで、取得先だけプレイリストにする。
+/// プレイリストの中身。ホームと同じ作品グリッドで、取得先だけプレイリストにする。自分のものなら名前の変更と削除もできる。
 struct PlaylistView: View {
     let playlist: Playlist
     @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    /// 名前を変えた後のプレイリスト
+    @State private var renamed: Playlist?
+    @State private var showsRename = false
+    @State private var newName = ""
+    @State private var confirmsDelete = false
 
     var body: some View {
+        let s = app.strings
+        let current = renamed ?? playlist
         WorkGrid { page in try await app.library.playlistWorks(playlist: playlist, page: page) }
-            .navigationTitle(app.strings.name(playlist))
+            .navigationTitle(s.name(current))
+            .toolbar {
+                if current.isEditableBy(user: app.settings.userName) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button(s.rename, systemImage: "pencil") {
+                                newName = current.name
+                                showsRename = true
+                            }
+                            Button(s.delete, systemImage: "trash", role: .destructive) { confirmsDelete = true }
+                        } label: {
+                            Label(s.more, systemImage: "ellipsis")
+                        }
+                    }
+                }
+            }
+            .alert(s.rename, isPresented: $showsRename) {
+                TextField(s.rename, text: $newName)
+                Button(s.cancel, role: .cancel) {}
+                Button(s.save) { Task { await rename(current) } }
+                    .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .confirmationDialog(s.deletePlaylistConfirm, isPresented: $confirmsDelete, titleVisibility: .visible) {
+                Button(s.delete, role: .destructive) { Task { await delete(current) } }
+            }
+    }
+
+    /// 失敗はバナーで知らせる（Library.failures）
+    private func rename(_ current: Playlist) async {
+        guard let result = try? await app.library.renamePlaylist(playlist: current, name: newName) else { return }
+        renamed = result
+        app.playlistEdits += 1
+    }
+
+    private func delete(_ current: Playlist) async {
+        do {
+            try await app.library.deletePlaylist(playlist: current)
+            app.playlistEdits += 1
+            dismiss()
+        } catch {}
     }
 }
 

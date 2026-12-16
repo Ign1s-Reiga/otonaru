@@ -1,7 +1,7 @@
 package net.reiga7953.otonaru.ui
 
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.background
-import kotlinx.io.IOException
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,19 +74,25 @@ fun DownloadsScreen(library: Library, onOpen: (Work) -> Unit, modifier: Modifier
     }
 }
 
-/** 削除の確認。失敗（Windows で再生中のファイルなど）はダイアログに残して知らせる。 */
+/** 削除の確認。失敗（Windows で再生中のファイルなど）はダイアログに残して [failure] で知らせる。 */
 @Composable
-internal fun DeleteDialog(message: String, onDelete: suspend () -> Unit, onDismiss: () -> Unit) {
+internal fun DeleteDialog(
+    message: String,
+    onDelete: suspend () -> Unit,
+    onDismiss: () -> Unit,
+    onDeleted: () -> Unit = {},
+    failure: String = LocalStrings.current.deleteFailed,
+) {
     val s = LocalStrings.current
     val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!deleting) onDismiss() }, // 閉じると途中で取り消されてしまう
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(message)
-                if (failed) Text(s.deleteFailed, color = MaterialTheme.colorScheme.error)
+                if (failed) Text(failure, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
@@ -97,7 +103,10 @@ internal fun DeleteDialog(message: String, onDelete: suspend () -> Unit, onDismi
                     try {
                         onDelete()
                         onDismiss()
-                    } catch (_: IOException) {
+                        onDeleted()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
                         failed = true
                     } finally {
                         deleting = false
@@ -105,6 +114,6 @@ internal fun DeleteDialog(message: String, onDelete: suspend () -> Unit, onDismi
                 }
             }) { Text(s.delete, color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !deleting) { Text(s.cancel) } },
     )
 }

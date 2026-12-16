@@ -252,6 +252,17 @@ class Library internal constructor(
     @Throws(Exception::class)
     suspend fun createPlaylist(name: String) = request { api.createPlaylist(name.trim(), settings.value.language.tagKey) }
 
+    /** 名前を変えたプレイリストを返す。 */
+    @Throws(Exception::class)
+    suspend fun renamePlaylist(playlist: Playlist, name: String): Playlist {
+        val renamed = playlist.copy(name = name.trim())
+        request { api.renamePlaylist(playlist.id, renamed.name) }
+        return renamed
+    }
+
+    @Throws(Exception::class)
+    suspend fun deletePlaylist(playlist: Playlist) = request { api.deletePlaylist(playlist.id) }
+
     @Throws(Exception::class)
     suspend fun setInPlaylist(playlist: Playlist, work: Work, include: Boolean) = request { api.setInPlaylist(playlist.id, work.id, include) }
 

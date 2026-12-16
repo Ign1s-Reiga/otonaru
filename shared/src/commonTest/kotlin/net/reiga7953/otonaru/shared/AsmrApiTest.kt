@@ -139,6 +139,7 @@ class ReviewApiTest {
 class PlaylistApiTest {
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val requests = mutableListOf<String>()
+    private var metadata = """{"id":"p2","name":"夜","privacy":2,"description":"寝る前に","user_name":"tester","works_count":3}"""
 
     private val api = AsmrApi(
         client = HttpClient(MockEngine { req ->
@@ -158,6 +159,7 @@ class PlaylistApiTest {
                     val page = req.url.parameters["page"]
                     respond("""{"playlists":[{"id":"p$page","name":"n"}],"pagination":{"currentPage":$page,"pageSize":1,"totalCount":2}}""", HttpStatusCode.OK, json)
                 }
+                "/api/playlist/get-playlist-metadata" -> respond(metadata, HttpStatusCode.OK, json)
                 else -> respond("{}", HttpStatusCode.OK, json)
             }
         }) {
@@ -165,6 +167,45 @@ class PlaylistApiTest {
             install(ContentNegotiation) { json(AsmrJson) }
         },
     ).apply { token = "t" }
+
+    @Test
+    fun renamingKeepsPrivacyAndDescription() = runTest {
+        api.renamePlaylist("p2", "朝")
+
+        assertEquals(
+            listOf(
+                "GET /api/playlist/get-playlist-metadata?id=p2 ",
+                """POST /api/playlist/edit-playlist-metadata? {"id":"p2","data":{"name":"朝","privacy":2,"description":"寝る前に"}}""",
+            ),
+            requests,
+        )
+    }
+
+    @Test
+    fun renamingSendsNothingWhenTheDescriptionIsUnknown() = runTest {
+        metadata = """{"id":"p2","name":"夜","privacy":2}"""
+
+        assertFailsWith<Exception> { api.renamePlaylist("p2", "朝") }
+        assertEquals(listOf("GET /api/playlist/get-playlist-metadata?id=p2 "), requests)
+    }
+
+    @Test
+    fun deletesById() = runTest {
+        api.deletePlaylist("p2")
+
+        assertEquals(listOf("""POST /api/playlist/delete-playlist? {"id":"p2"}"""), requests)
+    }
+
+    @Test
+    fun onlyOwnPlaylistsAreEditable() {
+        val own = Playlist("p", "夜", userName = "Tester")
+
+        assertEquals(true, own.isEditableBy("tester")) // ログインに打った名前の大文字小文字は違うことがある
+        assertEquals(false, own.isEditableBy("other"))
+        assertEquals(false, own.isEditableBy(null))
+        assertEquals(false, own.copy(name = Playlist.LIKED).isEditableBy("tester"))
+        assertEquals(false, own.copy(userName = "").isEditableBy(""))
+    }
 
     @Test
     fun readsEveryPageOfPlaylistsWithExistFlag() = runTest {
