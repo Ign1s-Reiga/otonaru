@@ -4,12 +4,13 @@ import SwiftUI
 struct BrowseView: View {
     @Environment(AppModel.self) private var app
     @State private var order = Order.newest
+    @State private var selection: [Work]?
 
     var body: some View {
-        WorkGrid { [order] page in try await app.library.works(page: page, order: order, keyword: nil) }
+        WorkGrid(selection: $selection) { [order] page in try await app.library.works(page: page, order: order, keyword: nil) }
             // 並び順かグローバルフィルターが変わったら一覧を作り直す
             .id("\(order.name)|\(app.settings.globalFilter)")
-            .navigationTitle("otonaru")
+            .selectsWorks($selection, title: "otonaru")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -28,9 +29,8 @@ struct SearchView: View {
     @Environment(AppModel.self) private var app
     @State private var text = ""
     @State private var submitted = ""
-    /// プレイリストにまとめて追加する作品（選んだ順）。nil は選んでいないとき。検索し直しても残す
+    /// 検索し直しても残し、別の検索結果からも足せる
     @State private var selection: [Work]?
-    @State private var showsPicker = false
     @State private var suggestions: [Suggestion] = []
 
     var body: some View {
@@ -42,14 +42,13 @@ struct SearchView: View {
                     description: Text(app.strings.searchHint)
                 )
             } else {
-                // ログイン中だけ、選んでプレイリストにまとめて追加できる
-                WorkGrid(selection: app.settings.userName == nil ? nil : $selection) { [submitted] page in
+                WorkGrid(selection: $selection) { [submitted] page in
                     try await app.library.works(page: page, order: .newest, keyword: submitted)
                 }
                 .id("\(submitted)|\(app.settings.globalFilter)")
             }
         }
-        .navigationTitle(selection.map { app.strings.selectedCount($0.count) } ?? app.strings.search)
+        .selectsWorks($selection, title: app.strings.search, enabled: !submitted.isEmpty)
         .searchable(text: $text, prompt: app.strings.searchPrompt)
         // 候補を選ぶと欄の中身がその検索条件に置き換わる（検索はキーボードの検索で）
         .searchSuggestions {
@@ -57,30 +56,53 @@ struct SearchView: View {
         }
         .task(id: text) { suggestions = await app.suggestions(for: text) }
         .onSubmit(of: .search) { submitted = text.trimmingCharacters(in: .whitespaces) }
-        .toolbar {
-            if app.settings.userName != nil, !submitted.isEmpty {
-                if let selection {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(app.strings.cancel) { self.selection = nil }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(app.strings.addToPlaylist, systemImage: "text.badge.plus") { showsPicker = true }
-                            .disabled(selection.isEmpty)
-                    }
-                } else {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(app.strings.select) { selection = [] }
+    }
+}
+
+/// 一覧から作品を選んでプレイリストにまとめて追加する、画面の上のボタンと追加先のシート（ログイン中だけ）。
+/// 選んでいる間は、題名の代わりに選んだ件数を出す。
+private struct WorkSelection: ViewModifier {
+    /// 選んだ作品（選んだ順）。nil は選んでいないとき
+    @Binding var selection: [Work]?
+    let title: String
+    let enabled: Bool
+    @Environment(AppModel.self) private var app
+    @State private var showsPicker = false
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(selection.map { app.strings.selectedCount($0.count) } ?? title)
+            .toolbar {
+                if app.settings.userName != nil, enabled {
+                    if let selection {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button(app.strings.addToPlaylist, systemImage: "text.badge.plus") { showsPicker = true }
+                                .disabled(selection.isEmpty)
+                        }
+                        ToolbarItem(placement: .primaryAction) {
+                            Button(app.strings.cancel) { self.selection = nil }
+                        }
+                    } else {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button(app.strings.select) { selection = [] }
+                        }
                     }
                 }
             }
-        }
-        .sheet(isPresented: $showsPicker) {
-            AddToPlaylistSheet(works: selection ?? []) { playlist, count in
-                selection = nil
-                app.show(app.strings.addedToPlaylist(count, app.strings.name(playlist)), symbol: "checkmark.circle")
+            .sheet(isPresented: $showsPicker) {
+                AddToPlaylistSheet(works: selection ?? []) { playlist, count in
+                    selection = nil
+                    app.show(app.strings.addedToPlaylist(count, app.strings.name(playlist)), symbol: "checkmark.circle")
+                }
             }
-        }
-        .onChange(of: app.settings.userName) { if $1 == nil { selection = nil } }
+            .onChange(of: app.settings.userName) { if $1 == nil { selection = nil } }
+    }
+}
+
+extension View {
+    /// 画面の題名を付け、作品を選んでプレイリストにまとめて追加できるようにする
+    func selectsWorks(_ selection: Binding<[Work]?>, title: String, enabled: Bool = true) -> some View {
+        modifier(WorkSelection(selection: selection, title: title, enabled: enabled))
     }
 }
 
@@ -115,11 +137,14 @@ struct SearchResultsView: View {
     let query: SearchQuery
     @Environment(AppModel.self) private var app
     @State private var order = Order.newest
+    @State private var selection: [Work]?
 
     var body: some View {
-        WorkGrid { [order, keyword = query.keyword] page in try await app.library.works(page: page, order: order, keyword: keyword) }
+        WorkGrid(selection: $selection) { [order, keyword = query.keyword] page in
+            try await app.library.works(page: page, order: order, keyword: keyword)
+        }
             .id("\(order.name)|\(app.settings.globalFilter)")
-            .navigationTitle(query.title)
+            .selectsWorks($selection, title: query.title)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -137,11 +162,14 @@ struct SearchResultsView: View {
 /// 無限スクロールする作品グリッド。最後のカードが表示されたら次のページを読む。
 /// ホーム・検索・プレイリストの中身で共用し、取得方法だけ [fetch] で差し替える。
 struct WorkGrid: View {
-    /// 選んでいる間（中身が nil でない）は、カードを押すと開かずに選ぶ。長押しのメニューからも選び始められる
-    var selection: Binding<[Work]?>? = nil
+    /// 選んでいる間（nil でない）は、カードを押すと開かずに選ぶ。長押しのメニューからも選び始められる
+    @Binding var selection: [Work]?
     let fetch: (Int32) async throws -> WorksPage
 
     @Environment(AppModel.self) private var app
+    @Environment(PlayerModel.self) private var player
+    /// プレイリストの追加先を選んでいる作品
+    @State private var adding: Work?
     @State private var works: [Work] = []
     @State private var seen: Set<Int32> = []
     @State private var page: Int32 = 0
@@ -154,17 +182,13 @@ struct WorkGrid: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16)], spacing: 20) {
                 ForEach(works) { work in
                     Group {
-                        if let selected = selection?.wrappedValue {
+                        if let selected = selection {
                             Button { toggle(work) } label: {
                                 WorkCard(work: work, selected: selected.contains { $0.id == work.id })
                             }
                         } else {
                             NavigationLink(value: work) { WorkCard(work: work) }
-                                .contextMenu {
-                                    if selection != nil {
-                                        Button(app.strings.select, systemImage: "checkmark.circle") { toggle(work) }
-                                    }
-                                }
+                                .contextMenu { quickActions(work) }
                         }
                     }
                     .buttonStyle(.plain)
@@ -177,6 +201,37 @@ struct WorkGrid: View {
         }
         .task { if works.isEmpty { await loadMore() } }
         .refreshable { await reload() }
+        .sheet(item: $adding) { PlaylistPickerSheet(work: $0) }
+    }
+
+    /// カードの長押し（iPad・Mac では右クリックも）で出すメニュー
+    @ViewBuilder private func quickActions(_ work: Work) -> some View {
+        Button(app.strings.play, systemImage: "play.fill") { play(work) }
+        Button(app.strings.downloadAll, systemImage: "arrow.down.circle") { download(work) }
+        if app.settings.userName != nil {
+            Button(app.strings.addToPlaylist, systemImage: "text.badge.plus") { adding = work }
+            Button(app.strings.select, systemImage: "checkmark.circle") { toggle(work) }
+        }
+    }
+
+    /// 作品ページの再生と同じく、フォルダーしか無ければ作品全体を流す。失敗はバナーで知らせる（Library.failures）
+    private func play(_ work: Work) {
+        app.quickPlay?.cancel()
+        app.quickPlay = Task {
+            guard let tracks = try? await app.library.tracks(work: work), !Task.isCancelled else { return }
+            let top = ModelsKt.folder(tracks, path: "").tracks
+            let items = app.queue(work, top.isEmpty ? tracks : top)
+            if !items.isEmpty { player.play(items, at: 0) }
+        }
+    }
+
+    private func download(_ work: Work) {
+        Task {
+            guard let tracks = try? await app.library.tracks(work: work), !tracks.isEmpty else { return }
+            let done = tracks.allSatisfy { app.library.localPath(work: work, track: $0) != nil }
+            if !done { app.library.download(work: work, tracks: tracks) }
+            app.show(done ? app.strings.downloaded : app.strings.downloadStarted, symbol: "arrow.down.circle")
+        }
     }
 
     @ViewBuilder private var footer: some View {
@@ -197,8 +252,8 @@ struct WorkGrid: View {
 
     /// 選んでいなければ、この作品を選んで選び始める
     private func toggle(_ work: Work) {
-        let current = selection?.wrappedValue ?? []
-        selection?.wrappedValue = current.contains { $0.id == work.id } ? current.filter { $0.id != work.id } : current + [work]
+        let current = selection ?? []
+        selection = current.contains { $0.id == work.id } ? current.filter { $0.id != work.id } : current + [work]
     }
 
     private func reload() async {

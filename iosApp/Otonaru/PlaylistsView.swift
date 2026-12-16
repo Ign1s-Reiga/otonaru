@@ -210,15 +210,16 @@ struct PlaylistView: View {
     @State private var text = ""
     /// 確定した検索条件。空なら全部の一覧
     @State private var submitted = ""
+    @State private var selection: [Work]?
 
     var body: some View {
         let s = app.strings
         let current = renamed ?? playlist
-        WorkGrid { [submitted] page in
+        WorkGrid(selection: $selection) { [submitted] page in
             try await app.library.playlistWorks(playlist: playlist, page: page, keyword: submitted.isEmpty ? nil : submitted)
         }
             .id(submitted)
-            .navigationTitle(s.name(current))
+            .selectsWorks($selection, title: s.name(current))
             .searchable(text: $text, prompt: s.searchInPlaylist)
             .onSubmit(of: .search) { submitted = text.trimmingCharacters(in: .whitespaces) }
             .onChange(of: text) { if $1.isEmpty { submitted = "" } }
@@ -358,7 +359,7 @@ struct PlaylistPickerSheet: View {
     }
 }
 
-/// 検索結果から選んだ作品の追加先を選ぶ。押したプレイリストに 1 回の要求でまとめて追加し、onAdded を呼んで閉じる
+/// 一覧から選んだ作品の追加先を選ぶ。押したプレイリストに 1 回の要求でまとめて追加し、onAdded を呼んで閉じる
 struct AddToPlaylistSheet: View {
     let works: [Work]
     let onAdded: (Playlist, Int) -> Void

@@ -5,6 +5,7 @@ import SwiftUI
 struct HistoryView: View {
     @Environment(AppModel.self) private var app
     @State private var progress = ListenProgress.listening
+    @State private var selection: [Work]?
 
     var body: some View {
         let s = app.strings
@@ -12,7 +13,7 @@ struct HistoryView: View {
             if app.settings.userName == nil {
                 ContentUnavailableView(s.loginRequired, systemImage: "person.crop.circle", description: Text(s.loginRequiredHint))
             } else {
-                WorkGrid { [progress] page in try await app.library.progressWorks(progress: progress, page: page) }
+                WorkGrid(selection: $selection) { [progress] page in try await app.library.progressWorks(progress: progress, page: page) }
                     .id(progress)
                     .safeAreaInset(edge: .top) {
                         Picker(s.progress, selection: $progress) {
@@ -24,6 +25,6 @@ struct HistoryView: View {
                     }
             }
         }
-        .navigationTitle(s.history)
+        .selectsWorks($selection, title: s.history)
     }
 }

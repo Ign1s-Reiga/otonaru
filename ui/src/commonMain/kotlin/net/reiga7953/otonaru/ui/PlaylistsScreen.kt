@@ -300,7 +300,7 @@ private fun PlaylistCard(library: Library, playlist: Playlist, reloads: Int, onC
 
 /** プレイリストの中身。ホームと同じ作品グリッドで、取得先だけプレイリストにする。上の欄でこの中から探せる。 */
 @Composable
-fun PlaylistScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
+fun PlaylistScreen(model: BrowseModel, actions: WorkActions, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
     Column(modifier.fillMaxSize()) {
         WorkSearchField(
@@ -309,11 +309,11 @@ fun PlaylistScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifie
             onSearch = { focus.clearFocus(); model.search() },
             onClear = { model.keyword = ""; model.search() }, // 消したら全部の一覧に戻す
         )
-        WorksGrid(model, onOpen)
+        WorksPane(model, actions)
     }
 }
 
-/** 検索結果から選んだ作品の追加先を選ぶ。押したプレイリストに 1 回の要求でまとめて追加し、[onAdded] を呼ぶ。 */
+/** 一覧から選んだ作品の追加先を選ぶ。押したプレイリストに 1 回の要求でまとめて追加し、[onAdded] を呼ぶ。 */
 @Composable
 fun AddToPlaylistDialog(library: Library, works: List<Work>, onDismiss: () -> Unit, onAdded: (Playlist) -> Unit) {
     val s = LocalStrings.current

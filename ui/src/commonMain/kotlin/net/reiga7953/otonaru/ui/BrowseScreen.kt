@@ -1,5 +1,10 @@
 package net.reiga7953.otonaru.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +22,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import net.reiga7953.otonaru.shared.Library
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -168,45 +172,20 @@ class BrowseModel(
 
 /** ホーム：並び順と一覧だけ。検索は検索タブ（[SearchScreen]）で行う。 */
 @Composable
-fun BrowseScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize()) {
-        OrderChips(model)
-        WorksGrid(model, onOpen)
-    }
-}
+fun BrowseScreen(model: BrowseModel, actions: WorkActions, modifier: Modifier = Modifier) =
+    WorksPane(model, actions, modifier) { OrderChips(model) }
 
-/**
- * 検索タブ：検索欄 + 並び順 + 結果。何か検索するまでは案内だけ出す。
- * ログイン中は結果を選んで（長押しか「選択」）プレイリストにまとめて追加できる。追加できたら [onMessage] で知らせる。
- */
+/** 検索タブ：検索欄 + 並び順 + 結果。何か検索するまでは案内だけ出す。 */
 @Composable
-fun SearchScreen(model: BrowseModel, library: Library, onOpen: (Work) -> Unit, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
+fun SearchScreen(model: BrowseModel, actions: WorkActions, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
-    val settings by library.settings.collectAsState()
-    val loggedIn = settings.userName != null
-    val selection = model.selection
-    var picking by remember { mutableStateOf(false) }
     var fieldFocused by remember { mutableStateOf(false) }
-    val suggestions = rememberSuggestions(library, model.keyword, fieldFocused)
+    val suggestions = rememberSuggestions(actions.library, model.keyword, fieldFocused)
     val focus = LocalFocusManager.current
     // 検索したら欄から離れ、結果の上に出ている候補を閉じる
     fun search() {
         focus.clearFocus()
         if (model.keyword.isNotBlank()) model.search()
-    }
-    LaunchedEffect(loggedIn) { if (!loggedIn) model.stopSelecting() }
-    PlatformBackHandler(enabled = selection != null) { model.stopSelecting() }
-    if (picking && selection != null) {
-        AddToPlaylistDialog(
-            library,
-            selection,
-            onDismiss = { picking = false },
-            onAdded = { playlist ->
-                picking = false
-                model.stopSelecting()
-                onMessage(s.addedToPlaylist(selection.size, s.name(playlist)))
-            },
-        )
     }
     Column(modifier.fillMaxSize()) {
         WorkSearchField(
@@ -218,24 +197,7 @@ fun SearchScreen(model: BrowseModel, library: Library, onOpen: (Work) -> Unit, o
         )
         Box(Modifier.weight(1f)) {
             if (model.started) {
-                // 並び順（選んでいる間は選択バー）の下に結果
-                Column {
-                    if (selection != null) {
-                        SelectionBar(selection.size, onCancel = model::stopSelecting, onAdd = { picking = true })
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { OrderChips(model) }
-                            if (loggedIn) {
-                                TextButton(onClick = model::startSelecting, Modifier.padding(end = 8.dp)) {
-                                    Icon(Icons.Filled.Checklist, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(s.select)
-                                }
-                            }
-                        }
-                    }
-                    WorksGrid(model, onOpen, selectable = loggedIn)
-                }
+                WorksPane(model, actions) { OrderChips(model) }
             } else {
                 Column(
                     Modifier.fillMaxSize().padding(32.dp),
@@ -256,6 +218,52 @@ fun SearchScreen(model: BrowseModel, library: Library, onOpen: (Work) -> Unit, o
                 )
             }
         }
+    }
+}
+
+/**
+ * 作品の一覧。[header]（並び順など）の下にカードを並べる。カードは長押しか右クリックでメニューを出す。
+ * ログイン中は作品を選んでプレイリストにまとめて追加でき、選んでいる間は [header] の代わりに選択バーを出す。
+ */
+@Composable
+fun WorksPane(model: BrowseModel, actions: WorkActions, modifier: Modifier = Modifier, header: @Composable () -> Unit = {}) {
+    val s = LocalStrings.current
+    val settings by actions.library.settings.collectAsState()
+    val loggedIn = settings.userName != null
+    val selection = model.selection
+    var addingSelection by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf<Work?>(null) }
+    LaunchedEffect(loggedIn) { if (!loggedIn) model.stopSelecting() }
+    PlatformBackHandler(enabled = selection != null) { model.stopSelecting() }
+    adding?.let { PlaylistPickerDialog(actions.library, it, onDismiss = { adding = null }) }
+    if (addingSelection && selection != null) {
+        AddToPlaylistDialog(
+            actions.library,
+            selection,
+            onDismiss = { addingSelection = false },
+            onAdded = { playlist ->
+                addingSelection = false
+                model.stopSelecting()
+                actions.notify(s.addedToPlaylist(selection.size, s.name(playlist)))
+            },
+        )
+    }
+    Column(modifier.fillMaxSize()) {
+        if (selection != null) {
+            SelectionBar(selection.size, onCancel = model::stopSelecting, onAdd = { addingSelection = true })
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { header() }
+                if (loggedIn) {
+                    TextButton(onClick = model::startSelecting, Modifier.padding(end = 8.dp)) {
+                        Icon(Icons.Filled.Checklist, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(s.select)
+                    }
+                }
+            }
+        }
+        WorksGrid(model, actions, onAdd = if (loggedIn) ({ adding = it }) else null)
     }
 }
 
@@ -305,8 +313,8 @@ private fun SelectionBar(count: Int, onCancel: () -> Unit, onAdd: () -> Unit) {
 
 /** タグ・CV・サークルから開いた検索結果。条件は固定で、並び順だけ変えられる。 */
 @Composable
-fun SearchResultsScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier) =
-    BrowseScreen(model, onOpen, modifier)
+fun SearchResultsScreen(model: BrowseModel, actions: WorkActions, modifier: Modifier = Modifier) =
+    BrowseScreen(model, actions, modifier)
 
 @Composable
 private fun OrderChips(model: BrowseModel) {
@@ -321,25 +329,35 @@ private fun OrderChips(model: BrowseModel) {
     }
 }
 
-/** 作品カードのグリッド。末尾が見えたら次のページを読む。[selectable] なら長押しで選べ、選んでいる間は押すと選ぶ。 */
+/** 作品カードのグリッド。末尾が見えたら次のページを読む。選んでいる間は、押すと開かずに選ぶ。[onAdd] はログイン中だけ渡す。 */
 @Composable
-fun WorksGrid(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier = Modifier, selectable: Boolean = false) {
+private fun WorksGrid(model: BrowseModel, actions: WorkActions, onAdd: ((Work) -> Unit)?) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(168.dp),
         state = model.grid,
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier,
     ) {
         items(model.works, key = { it.id }) { work ->
             val selection = model.selection
-            WorkCard(
-                work,
-                onClick = { if (selection != null) model.toggleSelected(work) else onOpen(work) },
-                onLongClick = if (selectable) ({ model.toggleSelected(work) }) else null,
-                selected = selection?.any { it.id == work.id },
-            )
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                WorkCard(
+                    work,
+                    onClick = { if (selection != null) model.toggleSelected(work) else actions.open(work) },
+                    onMenu = { if (selection != null) model.toggleSelected(work) else menu = true },
+                    selected = selection?.any { it.id == work.id },
+                )
+                WorkMenu(
+                    work,
+                    actions,
+                    expanded = menu,
+                    onDismiss = { menu = false },
+                    onAdd = onAdd?.let { { it(work) } },
+                    onSelect = if (onAdd != null) ({ model.toggleSelected(work) }) else null,
+                )
+            }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { Footer(model) }
     }
@@ -363,15 +381,28 @@ private fun Footer(model: BrowseModel) {
     }
 }
 
-/** [selected] は選んでいる間だけ true / false で、右上に印を出す（null は選んでいないとき）。 */
+/** [onMenu] は長押しか右クリック。[selected] は選んでいる間だけ true / false で、右上に印を出す（null は選んでいないとき）。 */
 @Composable
-fun WorkCard(work: Work, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, selected: Boolean? = null) {
+fun WorkCard(work: Work, onClick: () -> Unit, onMenu: () -> Unit, selected: Boolean? = null) {
+    val currentOnMenu by rememberUpdatedState(onMenu)
     Card(
         colors = CardDefaults.cardColors(
             containerColor = if (selected == true) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         ),
         modifier = Modifier.clip(CardDefaults.shape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        // 右クリック。下の combinedClickable が普通のクリックとして扱わないよう、先に受け取って消費する
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                            event.changes.forEach { it.consume() }
+                            currentOnMenu()
+                        }
+                    }
+                }
+            }
+            .combinedClickable(onClick = onClick, onLongClickLabel = LocalStrings.current.quickActions, onLongClick = onMenu)
             .semantics { if (selected != null) this.selected = selected },
     ) {
         Box {
