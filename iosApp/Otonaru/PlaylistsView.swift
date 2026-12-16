@@ -207,12 +207,21 @@ struct PlaylistView: View {
     @State private var showsRename = false
     @State private var newName = ""
     @State private var confirmsDelete = false
+    @State private var text = ""
+    /// 確定した検索条件。空なら全部の一覧
+    @State private var submitted = ""
 
     var body: some View {
         let s = app.strings
         let current = renamed ?? playlist
-        WorkGrid { page in try await app.library.playlistWorks(playlist: playlist, page: page) }
+        WorkGrid { [submitted] page in
+            try await app.library.playlistWorks(playlist: playlist, page: page, keyword: submitted.isEmpty ? nil : submitted)
+        }
+            .id(submitted)
             .navigationTitle(s.name(current))
+            .searchable(text: $text, prompt: s.searchInPlaylist)
+            .onSubmit(of: .search) { submitted = text.trimmingCharacters(in: .whitespaces) }
+            .onChange(of: text) { if $1.isEmpty { submitted = "" } }
             .toolbar {
                 if current.isEditableBy(user: app.settings.userName) {
                     ToolbarItem(placement: .topBarTrailing) {

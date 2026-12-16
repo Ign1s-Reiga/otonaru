@@ -159,6 +159,8 @@ class PlaylistApiTest {
                     val page = req.url.parameters["page"]
                     respond("""{"playlists":[{"id":"p$page","name":"n"}],"pagination":{"currentPage":$page,"pageSize":1,"totalCount":2}}""", HttpStatusCode.OK, json)
                 }
+                "/api/playlist/get-playlist-works", "/api/playlist/get-playlist-works-by-keyword" ->
+                    respond("""{"works":[],"pagination":{"currentPage":1,"pageSize":24,"totalCount":0}}""", HttpStatusCode.OK, json)
                 "/api/playlist/get-playlist-metadata" -> respond(metadata, HttpStatusCode.OK, json)
                 else -> respond("{}", HttpStatusCode.OK, json)
             }
@@ -187,6 +189,21 @@ class PlaylistApiTest {
 
         assertFailsWith<Exception> { api.renamePlaylist("p2", "朝") }
         assertEquals(listOf("GET /api/playlist/get-playlist-metadata?id=p2 "), requests)
+    }
+
+    @Test
+    fun searchesInsideAPlaylistOnlyWithAKeyword() = runTest {
+        api.playlistWorks("p2", 1, keyword = " ")
+        api.playlistWorks("p2", 2, keyword = "耳かき ")
+
+        assertEquals(
+            listOf(
+                "GET /api/playlist/get-playlist-works?id=p2&page=1&pageSize=24 ",
+                "POST /api/playlist/get-playlist-works-by-keyword? " +
+                    """{"id":"p2","keyword":"耳かき","page":2,"pageSize":24,"orderBy":"create_date","sort":"desc","subtitlesOnly":false,"localSubtitledWorks":[],"includeTranslationWorks":true}""",
+            ),
+            requests,
+        )
     }
 
     @Test

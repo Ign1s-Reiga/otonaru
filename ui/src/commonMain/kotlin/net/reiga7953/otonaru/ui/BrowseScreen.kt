@@ -93,6 +93,8 @@ class BrowseModel(
         private set
     val grid = LazyGridState()
 
+    /** 検索したときの [keyword]。打ちかけの文字で次のページを読まないよう、欄の中身とは別に持つ。 */
+    private var query: String? = null
     private val seen = mutableSetOf<Int>()
     private var appliedFilter = initialFilter
     private var page = 0
@@ -134,6 +136,7 @@ class BrowseModel(
     fun search(order: Order = this.order) {
         started = true
         this.order = order
+        query = keyword.ifBlank { null }
         job?.cancel()
         works.clear(); seen.clear()
         page = 0; hasNext = true; error = null; loading = false
@@ -147,7 +150,7 @@ class BrowseModel(
         error = null
         job = scope.launch {
             try {
-                val result = fetch(page + 1, order, keyword.ifBlank { null })
+                val result = fetch(page + 1, order, query)
                 // 新着が増えるとページ境界がずれて重複するので弾く（LazyGrid の key 重複も防ぐ）
                 works += result.works.filter { seen.add(it.id) }
                 page = result.pagination.currentPage
@@ -176,7 +179,6 @@ fun BrowseScreen(model: BrowseModel, onOpen: (Work) -> Unit, modifier: Modifier 
  * 検索タブ：検索欄 + 並び順 + 結果。何か検索するまでは案内だけ出す。
  * ログイン中は結果を選んで（長押しか「選択」）プレイリストにまとめて追加できる。追加できたら [onMessage] で知らせる。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(model: BrowseModel, library: Library, onOpen: (Work) -> Unit, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
@@ -207,29 +209,13 @@ fun SearchScreen(model: BrowseModel, library: Library, onOpen: (Work) -> Unit, o
         )
     }
     Column(modifier.fillMaxSize()) {
-        Surface(
-            shape = SearchBarDefaults.inputFieldShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        ) {
-            SearchBarDefaults.InputField(
-                query = model.keyword,
-                onQueryChange = { model.keyword = it },
-                onSearch = { search() },
-                expanded = false,
-                onExpandedChange = {},
-                modifier = Modifier.onFocusChanged { fieldFocused = it.isFocused },
-                placeholder = { Text(s.searchPlaceholder) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (model.keyword.isNotEmpty()) {
-                        IconButton(onClick = { model.keyword = "" }) {
-                            Icon(Icons.Filled.Close, contentDescription = s.clearSearch)
-                        }
-                    }
-                },
-            )
-        }
+        WorkSearchField(
+            model,
+            s.searchPlaceholder,
+            onSearch = { search() },
+            onClear = { model.keyword = "" },
+            modifier = Modifier.onFocusChanged { fieldFocused = it.isFocused },
+        )
         Box(Modifier.weight(1f)) {
             if (model.started) {
                 // 並び順（選んでいる間は選択バー）の下に結果
@@ -270,6 +256,35 @@ fun SearchScreen(model: BrowseModel, library: Library, onOpen: (Work) -> Unit, o
                 )
             }
         }
+    }
+}
+
+/** 検索欄（検索タブとプレイリストの中で共用）。[modifier] は入力欄に付く。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun WorkSearchField(model: BrowseModel, placeholder: String, onSearch: () -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        shape = SearchBarDefaults.inputFieldShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) {
+        SearchBarDefaults.InputField(
+            query = model.keyword,
+            onQueryChange = { model.keyword = it },
+            onSearch = { onSearch() },
+            expanded = false,
+            onExpandedChange = {},
+            modifier = modifier,
+            placeholder = { Text(placeholder) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (model.keyword.isNotEmpty()) {
+                    IconButton(onClick = onClear) {
+                        Icon(Icons.Filled.Close, contentDescription = LocalStrings.current.clearSearch)
+                    }
+                }
+            },
+        )
     }
 }
 
