@@ -167,7 +167,7 @@ struct WorkView: View {
                         if work.hasSubtitle { InfoLabel(text: app.strings.subtitles) }
                         ForEach(work.otherEditions, id: \.id) { edition in
                             // 作品情報が届いたらその作品ページを開く。失敗はバナーで知らせる（Library.failures）
-                            Button { Task { if let work = try? await app.library.work(key: LocalServerKt.workKey(id: edition.id, local: work.local)) { push(work) } } } label: {
+                            Button { Task { if let work = try? await app.library.work(key: LocalServerKt.workKey(id: edition.id, server: work.server)) { push(work) } } } label: {
                                 Label(edition.lang, systemImage: "character.bubble").font(.subheadline)
                             }
                             .buttonStyle(.borderless)
@@ -243,6 +243,7 @@ struct WorkView: View {
     }
 
     private func play(_ track: Track, in tracks: [Track]) {
+        app.quickPlay?.cancel() // カードのメニューから始めた再生が、後から割り込まないように
         let items = app.queue(work, tracks)
         player.play(items, at: items.firstIndex { $0.id == track.id } ?? 0)
     }

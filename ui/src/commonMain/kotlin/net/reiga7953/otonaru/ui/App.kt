@@ -145,7 +145,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
     } catch (_: Exception) {
         emptyList()
     }
-    // 一覧が届く前に別の作品の再生を押したら、後から押したほうだけを流す
+    // 一覧が届く前に別の再生（作品ページの曲も）を押したら、後から押したほうだけを流す
     var starting by remember { mutableStateOf<Job?>(null) }
     val actions = remember(library, player, s) {
         fun notify(message: String) {
@@ -227,7 +227,12 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when (val top = stack.lastOrNull()) {
-            is Route.WorkRoute -> WorkScreen(top.work, library, player, state, modifier, onSearch = ::openSearch, onOpenWork = ::openWorkByKey)
+            is Route.WorkRoute -> WorkScreen(
+                top.work, library, state, modifier,
+                onPlay = { queue, index -> starting?.cancel(); player.play(queue, index) },
+                onSearch = ::openSearch,
+                onOpenWork = ::openWorkByKey,
+            )
             is Route.PlaylistRoute -> PlaylistScreen(top.model, actions, modifier)
             is Route.SearchRoute -> SearchResultsScreen(top.model, actions, modifier)
             null -> when (tab) {

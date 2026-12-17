@@ -199,9 +199,9 @@ class Library internal constructor(
      */
     @Throws(Exception::class)
     suspend fun work(key: String): Work = reporting {
-        val id = key.removePrefix(LOCAL_PREFIX).toInt()
+        val id = key.substringAfterLast('-').toInt()
         try {
-            if (key.startsWith(LOCAL_PREFIX)) localServer().localWork(id).fromLocalServer(localApi.baseUrl) else withAuthRetry { api.work(id) }
+            if (key.startsWith(LOCAL_PREFIX)) localServer(key).let { it.localWork(id).fromLocalServer(it.baseUrl) } else withAuthRetry { api.work(id) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -226,12 +226,16 @@ class Library internal constructor(
 
     /** ローカルサーバーの作品。サーバーの既定の順に並ぶ。 */
     @Throws(Exception::class)
-    suspend fun localWorks(page: Int): WorksPage = reporting { localServer().works(page, order = null).fromLocalServer(localApi.baseUrl, page) }
+    suspend fun localWorks(page: Int): WorksPage = reporting { localServer().let { it.works(page, order = null).fromLocalServer(it.baseUrl, page) } }
 
-    private fun localServer(): AsmrApi = localApi.also { check(it.baseUrl.isNotEmpty()) { "ローカルサーバーが設定されていません" } }
+    /** 設定中のローカルサーバー。[key] の作品が前に設定していた別のサーバーのものなら、同じ番号の別の作品を読まないよう失敗させる。 */
+    private fun localServer(key: String? = null): AsmrApi = localApi.also {
+        check(it.baseUrl.isNotEmpty()) { "ローカルサーバーが設定されていません" }
+        check(key == null || key == workKey(key.substringAfterLast('-').toInt(), it.baseUrl)) { "設定中のローカルサーバーの作品ではありません" }
+    }
 
     private suspend fun tracksJson(work: Work): String =
-        if (work.local) localServer().tracksJson(work.id) else withAuthRetry { api.tracksJson(work.id) }
+        if (work.local) localServer(work.key).tracksJson(work.id) else withAuthRetry { api.tracksJson(work.id) }
 
     // --- プレイリスト（asmr.one アカウントと同期。要ログイン） ---
 
@@ -336,7 +340,7 @@ class Library internal constructor(
         } catch (e: Exception) {
             if (SystemFileSystem.exists(cache)) readText(cache) else throw e
         }
-        parseTracks(json, localApi.baseUrl.takeIf { work.local })
+        parseTracks(json, work.server)
     }
 
     private fun apply(settings: Settings) {
@@ -359,7 +363,8 @@ class Library internal constructor(
         return SystemFileSystem.list(root).mapNotNull { dir ->
             val meta = Path(dir, WORK_FILE)
             if (!SystemFileSystem.exists(meta)) return@mapNotNull null
-            runCatching { AsmrJson.decodeFromString<Work>(readText(meta)) }.getOrNull()
+            // 別のフォルダーを指す work.json は出さない（一覧から消すと、そちらの作品が消えてしまう）
+            runCatching { AsmrJson.decodeFromString<Work>(readText(meta)).takeIf { it.key == dir.name } }.getOrNull()
         }
     }
 

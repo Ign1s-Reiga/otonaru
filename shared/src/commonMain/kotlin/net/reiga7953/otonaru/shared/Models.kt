@@ -44,11 +44,13 @@ data class Work(
     val userRating: Int? = null,
     @SerialName("review_text") val reviewText: String? = null,
     val progress: String? = null,
-    /** ローカルサーバーの作品か。応答には無い印で、受け取ったときに付ける。ダウンロードの work.json にも残る。 */
-    @SerialName("otonaru_local") val local: Boolean = false,
+    /** ローカルサーバーの作品なら、その URL。応答には無い項目で、受け取ったときに付ける。ダウンロードの work.json にも残る。 */
+    @SerialName("otonaru_server") val server: String = "",
 ) {
     /** 作品を一意に表す。保存先のフォルダー名にもする。 */
-    val key: String get() = workKey(id, local)
+    val key: String get() = workKey(id, server)
+
+    val local: Boolean get() = server.isNotEmpty()
 
     val listenProgress: ListenProgress? get() = ListenProgress.entries.find { it.key == progress }
 
