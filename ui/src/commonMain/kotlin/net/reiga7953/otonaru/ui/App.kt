@@ -101,6 +101,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
             snackbar.showSnackbar(
                 when {
                     failure.sessionExpired -> s.sessionExpired
+                    failure.otherLocalServer -> s.otherLocalServer
                     failure.status != null -> "${s.requestFailed} (HTTP ${failure.status})"
                     else -> s.requestFailed
                 }
