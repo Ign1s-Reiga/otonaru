@@ -238,7 +238,8 @@ struct WorkView: View {
         do {
             tracks = try await app.library.tracks(work: work)
         } catch {
-            self.error = error.localizedDescription
+            let otherServer = (error as NSError).userInfo["KotlinException"] is LocalServerException
+            self.error = otherServer ? app.strings.otherLocalServer : error.localizedDescription
         }
     }
 

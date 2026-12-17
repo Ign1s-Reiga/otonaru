@@ -76,6 +76,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.reiga7953.otonaru.shared.Library
+import net.reiga7953.otonaru.shared.LocalServerException
 import net.reiga7953.otonaru.shared.ListenProgress
 import net.reiga7953.otonaru.shared.Track
 import net.reiga7953.otonaru.shared.Work
@@ -96,6 +97,7 @@ fun WorkScreen(
     /** 別言語版を押したとき。その作品のページを開く。 */
     onOpenWork: (key: String) -> Unit,
 ) {
+    val s = LocalStrings.current
     var tracks by remember(work.key) { mutableStateOf<List<Track>?>(null) }
     var error by remember(work.key) { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -106,7 +108,7 @@ fun WorkScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: e.toString()
+            error = if (e is LocalServerException) s.otherLocalServer else e.message ?: e.toString()
         }
     }
     val progress by library.progress.collectAsState()
@@ -114,7 +116,6 @@ fun WorkScreen(
     // プレイリストと視聴進捗は asmr.one のもの
     val loggedIn = settings.userName != null && !work.local
     var showPlaylists by remember { mutableStateOf(false) }
-    val s = LocalStrings.current
     if (showPlaylists) PlaylistPickerDialog(library, work, onDismiss = { showPlaylists = false })
 
     // 視聴進捗（ログイン中だけ）。サイトと同じく作品情報を取り直して、今の進捗と評価・感想を得る
