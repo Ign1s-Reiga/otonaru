@@ -163,7 +163,7 @@ class Library internal constructor(
     } catch (e: Exception) {
         val status = (e as? ResponseException)?.response?.status?.value
         // 401 はログインが要るということ。期限切れの知らせかログインを促す画面で伝わるので、トーストを重ねない
-        if (status != HttpStatusCode.Unauthorized.value) _failures.tryEmit(ApiFailure(status))
+        if (status != HttpStatusCode.Unauthorized.value) _failures.tryEmit(ApiFailure(status, otherLocalServer = e is LocalServerException))
         throw e
     }
 
@@ -472,8 +472,11 @@ class Library internal constructor(
     }
 }
 
-/** API の失敗。[status] は HTTP ステータス（応答が無かったときは null）。[sessionExpired] はトークンが拒否されてログアウトしたとき。 */
-data class ApiFailure(val status: Int?, val sessionExpired: Boolean = false)
+/**
+ * API の失敗。[status] は HTTP ステータス（応答が無かったときは null）。[sessionExpired] はトークンが拒否されてログアウトしたとき。
+ * [otherLocalServer] は、設定中のローカルサーバーの作品ではないので通信しなかったとき（[LocalServerException]）。
+ */
+data class ApiFailure(val status: Int?, val sessionExpired: Boolean = false, val otherLocalServer: Boolean = false)
 
 /** サイトと同じく、グローバルフィルターを検索キーワードの前に付ける。どちらも空なら通常の一覧（null）。 */
 internal fun searchKeyword(filter: String, keyword: String?): String? =

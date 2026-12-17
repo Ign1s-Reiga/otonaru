@@ -72,10 +72,14 @@ final class AppModel {
     }
 
     private func showFailure(_ failure: ApiFailure) {
-        let message = failure.sessionExpired
-            ? strings.sessionExpired
-            : failure.status.map { "\(strings.requestFailed) (HTTP \($0.intValue))" } ?? strings.requestFailed
-        show(message, symbol: failure.sessionExpired ? "person.crop.circle.badge.exclamationmark" : "wifi.exclamationmark")
+        if failure.sessionExpired {
+            show(strings.sessionExpired, symbol: "person.crop.circle.badge.exclamationmark")
+        } else if failure.otherLocalServer {
+            show(strings.otherLocalServer, symbol: "exclamationmark.triangle")
+        } else {
+            let message = failure.status.map { "\(strings.requestFailed) (HTTP \($0.intValue))" } ?? strings.requestFailed
+            show(message, symbol: "wifi.exclamationmark")
+        }
     }
 
     /// 検索欄・フィルター欄の候補。入力が止まってから探す（.task(id:) で呼ぶので、打ち続けると前の呼び出しは取り消される）

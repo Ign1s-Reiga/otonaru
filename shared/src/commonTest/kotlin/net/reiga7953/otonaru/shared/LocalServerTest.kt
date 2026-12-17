@@ -8,6 +8,10 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlinx.io.buffered
@@ -163,6 +167,20 @@ class LocalServerTest {
         requests.clear()
         assertEquals("http://pc.local", library.work("local-pc.local_80-7").server)
         assertEquals(listOf("http://pc.local/api/workInfo/7 -", "http://pc.local/api/work/7 -"), requests)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun saysSoWhenAWorkIsFromAnotherServer() = runTest {
+        val failures = mutableListOf<ApiFailure>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { library.failures.toList(failures) }
+        library.setLocalServer("http://nas.local")
+
+        assertFailsWith<LocalServerException> { library.work("local-pc.local_80-7") }
+        online = false
+        assertFailsWith<IOException> { library.work("local-nas.local_80-7") }
+
+        assertEquals(listOf(ApiFailure(null, otherLocalServer = true), ApiFailure(null)), failures)
     }
 
     @Test
