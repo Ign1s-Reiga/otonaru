@@ -88,9 +88,9 @@ import kotlinx.coroutines.launch
 fun WorkScreen(
     work: Work,
     library: Library,
-    player: AudioPlayer,
     state: PlayerState,
     modifier: Modifier = Modifier,
+    onPlay: (queue: List<QueueItem>, index: Int) -> Unit,
     /** タグ・CV・サークルを押したとき。title は画面上部の表示、keyword は検索条件。 */
     onSearch: (title: String, keyword: String) -> Unit,
     /** 別言語版を押したとき。その作品のページを開く。 */
@@ -164,7 +164,7 @@ fun WorkScreen(
     var path by remember(work.key) { mutableStateOf("") }
     val folder = list?.folder(path)
     PlatformBackHandler(enabled = folder?.parent != null) { path = folder?.parent.orEmpty() }
-    fun play(queue: List<Track>, index: Int) = player.play(library.queue(work, queue), index)
+    fun play(queue: List<Track>, index: Int) = onPlay(library.queue(work, queue), index)
     // トラック一覧が届いたら出すボタン。幅が広いときはヘッダーの中（タグの下）、狭いときはヘッダーの下に置く
     val actions: (@Composable () -> Unit)? = if (list == null) null else {
         {
@@ -335,7 +335,7 @@ private fun WorkInfo(work: Work, onSearch: (String, String) -> Unit, onOpenWork:
             if (work.hasSubtitle) InfoLabel(s.subtitles)
             work.otherEditions.forEach { edition ->
                 AssistChip(
-                    onClick = { onOpenWork(workKey(edition.id, work.local)) },
+                    onClick = { onOpenWork(workKey(edition.id, work.server)) },
                     label = { Text(edition.lang) },
                     leadingIcon = { Icon(Icons.Filled.Translate, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
                 )

@@ -3,14 +3,21 @@ package net.reiga7953.otonaru.shared
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.encodeURLPath
+import io.ktor.http.hostWithPort
 import io.ktor.http.protocolWithAuthority
 
 // ローカルサーバー（Kikoeru など、asmr.one と同じ形の API を持つ手元のサーバー）の応答を、asmr.one と同じ形にそろえる。
 
 internal const val LOCAL_PREFIX = "local-"
 
-/** [Work.key]。ローカルサーバーの番号は asmr.one の別の作品と重なりうるので、印を付けて分ける。 */
-fun workKey(id: Int, local: Boolean): String = if (local) "$LOCAL_PREFIX$id" else id.toString()
+/** ローカルサーバー [server] の番号に付ける印。サーバーを変えても前のサーバーの保存分と混ざらないよう、ホスト（とパス）を入れる。 */
+private fun localPrefix(server: String): String {
+    val url = Url(server)
+    return LOCAL_PREFIX + safeName(url.hostWithPort + url.encodedPath.trimEnd('/')).lowercase() + "-"
+}
+
+/** [Work.key]。ローカルサーバー（[server] が空でない）の番号は asmr.one や他のサーバーの別の作品と重なりうるので、印を付けて分ける。 */
+fun workKey(id: Int, server: String): String = if (server.isEmpty()) id.toString() else localPrefix(server) + id
 
 /** 入力された URL をそろえる（http:// は省ける）。空なら空のまま、URL として読めなければ null。 */
 internal fun normalizeServerUrl(text: String): String? {
@@ -27,6 +34,7 @@ private val SCHEME = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*)://")
 
 /**
  * サーバーが返した URL。Kikoeru は / から始まるパスだけを返し、ファイル名の日本語や空白も符号化しない。
+ * # はそこで URL が切れ、符号でない % は読めない URL になるので、どちらもファイル名の文字とみなす。
  * http(s) 以外は null。プレイヤー（VLC）は file:// や smb:// も開くので、端末のファイルや LAN の共有を開かせない。
  */
 internal fun resolveUrl(baseUrl: String, url: String): String? {
@@ -37,14 +45,14 @@ internal fun resolveUrl(baseUrl: String, url: String): String? {
         url.startsWith("/") -> Url(baseUrl).protocolWithAuthority + url
         else -> "$baseUrl/$url"
     }
-    return Regex("[^!-~]+").replace(absolute) { it.value.encodeURLPath() }
+    return Regex("[^!-~]+|#|%(?![0-9a-fA-F]{2})").replace(absolute) { it.value.encodeURLPath() }
 }
 
 /** カバーの URL が無ければ、asmr.one・Kikoeru とも同じ場所にあるものを使う。 */
 internal fun Work.fromLocalServer(baseUrl: String): Work {
-    val cover = mainCoverUrl.ifEmpty { "/api/cover/$id" }
+    val cover = mainCoverUrl.ifEmpty { "api/cover/$id" } // / を付けず、設定した URL のパスの下から取る
     return copy(
-        local = true,
+        server = baseUrl,
         mainCoverUrl = resolveUrl(baseUrl, cover).orEmpty(),
         thumbnailCoverUrl = resolveUrl(baseUrl, thumbnailCoverUrl.ifEmpty { cover }).orEmpty(),
     )
@@ -52,9 +60,9 @@ internal fun Work.fromLocalServer(baseUrl: String): Work {
 
 /** トラックの id も asmr.one と重なりうるので印を付ける。配信 URL が無ければ hash から作る（古い Kikoeru）。 */
 internal fun TrackNode.fromLocalServer(baseUrl: String): TrackNode {
-    val stream = mediaStreamUrl ?: hash?.let { "/api/media/stream/$it" }
+    val stream = mediaStreamUrl ?: hash?.let { "api/media/stream/$it" }
     return copy(
-        hash = (hash ?: stream)?.let { LOCAL_PREFIX + it },
+        hash = (hash ?: stream)?.let { localPrefix(baseUrl) + it },
         mediaStreamUrl = stream?.let { resolveUrl(baseUrl, it) },
         mediaDownloadUrl = mediaDownloadUrl?.let { resolveUrl(baseUrl, it) },
         streamLowQualityUrl = streamLowQualityUrl?.let { resolveUrl(baseUrl, it) },

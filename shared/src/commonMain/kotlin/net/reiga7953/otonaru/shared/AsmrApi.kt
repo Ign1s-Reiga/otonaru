@@ -1,6 +1,7 @@
 package net.reiga7953.otonaru.shared
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.io.IOException
 import kotlinx.serialization.EncodeDefault
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -229,10 +230,12 @@ class AsmrApi(
         params.forEach { (key, value) -> parameters.append(key, value.toString()) }
     }.buildString()
 
-    /** ローカルサーバーの作品情報。Kikoeru の workInfo は RJ 番号しか取らないので、読めなければ番号で引ける work から読む。 */
+    /** ローカルサーバーの作品情報。Kikoeru の workInfo は RJ 番号しか取らないので、読めなければ番号で引ける work から読む（つながらないときは、もう一度待たない）。 */
     suspend fun localWork(id: Int): Work = try {
         work(id)
     } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
         throw e
     } catch (_: Exception) {
         client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "work", id.toString()) }.buildString()).body()
@@ -318,10 +321,10 @@ private class ReviewRequest(
     val progress: String?,
 )
 
-/** [localServer] は、その URL のローカルサーバーの応答のときだけ渡す。 */
-internal fun parseTracks(json: String, localServer: String? = null): List<Track> {
+/** [localServer] は、その URL のローカルサーバーの応答のときだけ渡す（[Work.server]）。 */
+internal fun parseTracks(json: String, localServer: String = ""): List<Track> {
     val nodes = AsmrJson.decodeFromString<List<TrackNode>>(json)
-    if (localServer != null) return nodes.map { it.fromLocalServer(localServer) }.audioTracks()
+    if (localServer.isNotEmpty()) return nodes.map { it.fromLocalServer(localServer) }.audioTracks()
     // ローカルサーバーのために Android で平文を許しているので、asmr.one の音声は配信元がどこでも https で取る
     return nodes.audioTracks().mapNotNull {
         val stream = https(it.streamUrl) ?: return@mapNotNull null

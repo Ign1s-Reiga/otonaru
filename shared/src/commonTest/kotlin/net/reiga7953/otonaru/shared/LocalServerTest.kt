@@ -63,11 +63,11 @@ class LocalServerTest {
         val work = page.works.single()
         val tracks = library.tracks(work)
 
-        assertEquals("local-7", work.key)
+        assertEquals("local-192.168.1.10_8888-7", work.key)
         assertEquals("http://192.168.1.10:8888/api/cover/7", work.mainCoverUrl)
         assertEquals("http://192.168.1.10:8888/api/cover/7", work.thumbnailCoverUrl)
         assertTrue(page.pagination.hasNext)
-        assertEquals(listOf("local-7/0", "local-7/1"), tracks.map { it.id })
+        assertEquals(listOf("local-192.168.1.10_8888-7/0", "local-192.168.1.10_8888-7/1"), tracks.map { it.id })
         assertEquals("http://192.168.1.10:8888/api/media/stream/7/0", tracks[0].streamUrl)
         assertEquals("http://192.168.1.10:8888/media/download/%E5%A4%9C%201.mp3", tracks[0].downloadUrl)
         assertEquals("http://192.168.1.10:8888/api/media/stream/7/1", tracks[1].downloadUrl) // hash しか無い
@@ -84,7 +84,7 @@ class LocalServerTest {
     fun opensAWorkByItsNumberWhenWorkInfoIsMissing() = runTest {
         library.setLocalServer("http://pc.local")
 
-        assertEquals("local-7", library.work("local-7").key)
+        assertEquals("local-pc.local_80-7", library.work("local-pc.local_80-7").key)
         assertEquals(listOf("http://pc.local/api/workInfo/7 -", "http://pc.local/api/work/7 -"), requests)
     }
 
@@ -105,19 +105,76 @@ class LocalServerTest {
     fun savedWorksStayApartFromTheSiteAndOpenOffline() = runTest {
         library.setLocalServer("http://pc.local")
         // 同じ番号の asmr.one の作品と、ローカルサーバーの作品をダウンロードしてある
-        for ((folder, json) in listOf("7" to """{"id":7,"title":"site"}""", "local-7" to """{"id":7,"title":"local","otonaru_local":true}""")) {
+        for ((folder, json) in listOf("7" to """{"id":7,"title":"site"}""", "local-pc.local_80-7" to """{"id":7,"title":"local","otonaru_server":"http://pc.local"}""")) {
             SystemFileSystem.createDirectories(Path(dir, folder))
             SystemFileSystem.sink(Path(dir, folder, "work.json")).buffered().use { it.writeString(json) }
         }
         val saved = library.downloadedWorks().associateBy { it.key }
-        assertEquals("local", saved.getValue("local-7").title)
+        assertEquals("local", saved.getValue("local-pc.local_80-7").title)
         assertEquals("site", saved.getValue("7").title)
 
-        library.tracks(saved.getValue("local-7")) // 保存済みの作品なので、トラック一覧も残る
+        library.tracks(saved.getValue("local-pc.local_80-7")) // 保存済みの作品なので、トラック一覧も残る
         online = false
-        assertEquals("http://pc.local/api/media/stream/7/0", library.tracks(saved.getValue("local-7"))[0].streamUrl)
-        assertEquals("local", library.work("local-7").title)
+        assertEquals("http://pc.local/api/media/stream/7/0", library.tracks(saved.getValue("local-pc.local_80-7"))[0].streamUrl)
+        assertEquals("local", library.work("local-pc.local_80-7").title)
         assertFailsWith<IOException> { library.tracks(saved.getValue("7")) }
+    }
+
+    @Test
+    fun savedWorksStayApartFromAnotherLocalServer() = runTest {
+        library.setLocalServer("http://pc.local")
+        val old = library.localWorks(1).works.single()
+        SystemFileSystem.createDirectories(Path(dir, old.key))
+        SystemFileSystem.sink(Path(dir, old.key, "work.json")).buffered().use { it.writeString(AsmrJson.encodeToString(Work.serializer(), old)) }
+        library.tracks(old)
+        SystemFileSystem.createDirectories(Path(dir, old.key, "本編"))
+        SystemFileSystem.sink(Path(dir, old.key, "本編", "1.mp3")).buffered().use { it.writeString("old") }
+
+        // 番号もファイル名も同じ作品がある、別のサーバーに変える
+        library.setLocalServer("http://nas.local")
+        val other = library.localWorks(1).works.single()
+        val track = library.tracks(other)[0]
+        assertNull(library.localPath(other, track))
+        assertEquals("http://nas.local/api/media/stream/7/0", track.streamUrl)
+
+        // 前のサーバーの作品は保存した情報で開き、今のサーバーの同じ番号の作品を読まない
+        requests.clear()
+        val saved = library.downloadedWorks().single()
+        assertEquals(old, saved)
+        assertEquals(old, library.work(old.key))
+        val savedTrack = library.tracks(saved)[0]
+        assertTrue(library.localPath(saved, savedTrack) != null)
+        assertTrue(savedTrack.id != track.id)
+        assertEquals(emptyList(), requests)
+    }
+
+    @Test
+    fun hidesAWorkSavedInAnotherWorksFolder() {
+        SystemFileSystem.createDirectories(Path(dir, "local-7"))
+        SystemFileSystem.sink(Path(dir, "local-7", "work.json")).buffered().use { it.writeString("""{"id":7,"title":"local"}""") }
+        assertEquals(emptyList(), library.downloadedWorks())
+    }
+
+    @Test
+    fun doesNotWaitTwiceForAnUnreachableServer() = runTest {
+        library.setLocalServer("http://pc.local")
+        online = false
+        assertFailsWith<IOException> { library.work("local-pc.local_80-7") }
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun keepsThePathOfTheServerUrl() = runTest {
+        val base = "https://pc.local/kikoeru"
+        assertEquals("$base/api/cover/7", Work(id = 7, title = "").fromLocalServer(base).mainCoverUrl)
+        val track = parseTracks("""[{"type":"audio","title":"a","hash":"7/0"}]""", base).single()
+        assertEquals("$base/api/media/stream/7/0", track.streamUrl)
+    }
+
+    @Test
+    fun treatsHashAndBarePercentAsPartOfTheFileName() {
+        assertEquals("http://pc.local/m/%231%20100%25.mp3", resolveUrl("http://pc.local", "/m/#1 100%.mp3"))
+        assertEquals("http://pc.local/m/%E5%A4%9C%20%231.mp3?a=b", resolveUrl("http://pc.local", "/m/%E5%A4%9C%20%231.mp3?a=b"))
     }
 
     @Test
