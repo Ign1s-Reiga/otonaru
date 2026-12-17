@@ -6,6 +6,8 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
@@ -25,10 +27,11 @@ import kotlin.test.assertTrue
 class SegmentedDownloaderTest {
     private val data = Random(42).nextBytes(3_500_000)
     private val ranges = mutableListOf<String?>()
+    private val lock = Mutex() // 分割した要求は別々のスレッドで同時に来る
 
     private fun server(supportsRange: Boolean = true) = HttpClient(MockEngine { req ->
         val range = req.headers[HttpHeaders.Range]
-        ranges += range
+        lock.withLock { ranges += range }
         if (range == null || !supportsRange) return@MockEngine respond(data, HttpStatusCode.OK)
         val (start, end) = range.removePrefix("bytes=").split('-').map { it.toInt() }
         respond(
