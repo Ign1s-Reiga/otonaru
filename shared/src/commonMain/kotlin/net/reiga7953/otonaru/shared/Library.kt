@@ -54,8 +54,6 @@ class Library internal constructor(
     constructor(rootPath: String, configDir: String) : this(rootPath, configDir, AsmrApi())
     constructor(rootPath: String) : this(rootPath, rootPath)
 
-    /** ローカルサーバー用。asmr.one のトークンを渡さないよう、[api] とは分ける。 */
-    private val localApi = AsmrApi(baseUrl = "", client = api.client)
     private val root = Path(rootPath)
     private val settingsFile = Path(configDir, SETTINGS_FILE_NAME)
     // 音声は数百 MB になるので、HTTP キャッシュ付きの API 用クライアントとは分ける（キャッシュがメモリに溜め込まないように）
@@ -228,10 +226,14 @@ class Library internal constructor(
     @Throws(Exception::class)
     suspend fun localWorks(page: Int): WorksPage = reporting { localServer().let { it.works(page, order = null).fromLocalServer(it.baseUrl, page) } }
 
-    /** 設定中のローカルサーバー。[key] の作品が前に設定していた別のサーバーのものなら、同じ番号の別の作品を読まないよう失敗させる。 */
-    private fun localServer(key: String? = null): AsmrApi = localApi.also {
-        check(it.baseUrl.isNotEmpty()) { "ローカルサーバーが設定されていません" }
-        check(key == null || key == workKey(key.substringAfterLast('-').toInt(), it.baseUrl)) { "設定中のローカルサーバーの作品ではありません" }
+    /**
+     * 設定中のローカルサーバー。[key] の作品が前に設定していた別のサーバーのものなら、同じ番号の別の作品を読まないよう失敗させる。
+     * asmr.one のトークンを渡さないよう [api] とは分け、読み込み中に設定が変わっても応答と URL が食い違わないよう毎回作る。
+     */
+    private fun localServer(key: String? = null): AsmrApi {
+        val url = settings.value.localServer
+        if (url.isEmpty() || (key != null && key != workKey(key.substringAfterLast('-').toInt(), url))) throw LocalServerException()
+        return AsmrApi(url, api.client)
     }
 
     private suspend fun tracksJson(work: Work): String =
@@ -346,7 +348,6 @@ class Library internal constructor(
     private fun apply(settings: Settings) {
         api.baseUrl = settings.server.url
         api.token = settings.token
-        localApi.baseUrl = settings.localServer
     }
 
     /** 再生に使う URI。ダウンロード済みならローカルパス、なければ設定の品質に合わせた配信 URL。 */

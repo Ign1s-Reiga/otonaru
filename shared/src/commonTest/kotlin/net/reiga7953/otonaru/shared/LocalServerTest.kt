@@ -26,12 +26,14 @@ import kotlin.test.assertTrue
 class LocalServerTest {
     private val requests = mutableListOf<String>()
     private var online = true
+    private var onRequest = {}
     private var works = """{"works":[{"id":7,"title":"夜","release":null,"vas":[{"id":3,"name":"耳野"}],"tags":[{"name":"耳かき"}]}],"pagination":{"currentPage":1,"pageSize":12,"totalCount":13}}"""
     private val dir = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString()
 
     private val library = Library(dir, dir, AsmrApi(
         client = HttpClient(MockEngine { req ->
             requests += "${req.url} ${req.headers[HttpHeaders.Authorization] ?: "-"}"
+            onRequest()
             if (!online) throw IOException("offline")
             val json = headersOf(HttpHeaders.ContentType, "application/json")
             when (req.url.encodedPath) {
@@ -149,6 +151,21 @@ class LocalServerTest {
     }
 
     @Test
+    fun keepsTheServerThatAnsweredWhenTheSettingChangesMeanwhile() = runTest {
+        onRequest = { library.setLocalServer("http://nas.local") }
+
+        library.setLocalServer("http://pc.local")
+        val page = library.localWorks(1)
+        assertEquals("http://pc.local", page.works.single().server)
+        assertFailsWith<LocalServerException> { library.tracks(page.works.single()) }
+
+        library.setLocalServer("http://pc.local")
+        requests.clear()
+        assertEquals("http://pc.local", library.work("local-pc.local_80-7").server)
+        assertEquals(listOf("http://pc.local/api/workInfo/7 -", "http://pc.local/api/work/7 -"), requests)
+    }
+
+    @Test
     fun hidesAWorkSavedInAnotherWorksFolder() {
         SystemFileSystem.createDirectories(Path(dir, "local-7"))
         SystemFileSystem.sink(Path(dir, "local-7", "work.json")).buffered().use { it.writeString("""{"id":7,"title":"local"}""") }
@@ -179,7 +196,7 @@ class LocalServerTest {
 
     @Test
     fun asksNothingUntilAServerIsSet() = runTest {
-        assertFailsWith<IllegalStateException> { library.localWorks(1) }
+        assertFailsWith<LocalServerException> { library.localWorks(1) }
         assertEquals(emptyList(), requests)
     }
 

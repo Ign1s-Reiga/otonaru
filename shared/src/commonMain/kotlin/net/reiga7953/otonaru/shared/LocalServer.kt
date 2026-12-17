@@ -10,6 +10,9 @@ import io.ktor.http.protocolWithAuthority
 
 internal const val LOCAL_PREFIX = "local-"
 
+/** 作品が、設定中のローカルサーバーのものではない（設定を消したときも）。文言は画面側の言語で作る。 */
+class LocalServerException : IllegalStateException("not a work of the current local server")
+
 /** ローカルサーバー [server] の番号に付ける印。サーバーを変えても前のサーバーの保存分と混ざらないよう、ホスト（とパス）を入れる。 */
 private fun localPrefix(server: String): String {
     val url = Url(server)
