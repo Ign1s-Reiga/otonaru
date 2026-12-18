@@ -220,7 +220,7 @@ struct WorkGrid: View {
     private func play(_ work: Work) {
         app.quickPlay?.cancel()
         app.quickPlay = Task {
-            guard let tracks = try? await app.library.tracks(work: work), !Task.isCancelled else { return }
+            guard let tracks = try? await app.library.tracks(work: work, toastLocalServer: true), !Task.isCancelled else { return }
             let top = ModelsKt.folder(tracks, path: "").tracks
             let items = app.queue(work, top.isEmpty ? tracks : top)
             if !items.isEmpty { player.play(items, at: 0) }
@@ -229,7 +229,7 @@ struct WorkGrid: View {
 
     private func download(_ work: Work) {
         Task {
-            guard let tracks = try? await app.library.tracks(work: work), !tracks.isEmpty else { return }
+            guard let tracks = try? await app.library.tracks(work: work, toastLocalServer: true), !tracks.isEmpty else { return }
             let done = tracks.allSatisfy { app.library.localPath(work: work, track: $0) != nil }
             if !done { app.library.download(work: work, tracks: tracks) }
             app.show(done ? app.strings.downloaded : app.strings.downloadStarted, symbol: "arrow.down.circle")

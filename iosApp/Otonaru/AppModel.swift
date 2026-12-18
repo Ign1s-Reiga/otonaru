@@ -76,6 +76,8 @@ final class AppModel {
             show(strings.sessionExpired, symbol: "person.crop.circle.badge.exclamationmark")
         } else if failure.otherLocalServer {
             show(strings.otherLocalServer, symbol: "exclamationmark.triangle")
+        } else if failure.noLocalServer {
+            show(strings.noLocalServer, symbol: "exclamationmark.triangle")
         } else {
             let message = failure.status.map { "\(strings.requestFailed) (HTTP \($0.intValue))" } ?? strings.requestFailed
             show(message, symbol: "wifi.exclamationmark")

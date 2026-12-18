@@ -236,10 +236,10 @@ struct WorkView: View {
     private func load() async {
         error = nil
         do {
-            tracks = try await app.library.tracks(work: work)
+            tracks = try await app.library.tracks(work: work, toastLocalServer: false) // 理由はこの画面に書く
         } catch {
-            let otherServer = (error as NSError).userInfo["KotlinException"] is LocalServerException
-            self.error = otherServer ? app.strings.otherLocalServer : error.localizedDescription
+            let local = (error as NSError).userInfo["KotlinException"] as? LocalServerException
+            self.error = local.map { $0.notSet ? app.strings.noLocalServer : app.strings.otherLocalServer } ?? error.localizedDescription
         }
     }
 

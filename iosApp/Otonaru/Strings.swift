@@ -41,6 +41,7 @@ struct Strings {
     let thisDevice: String
     let invalidUrl: String
     let otherLocalServer: String
+    let noLocalServer: String
     let localServerHint: String
     let localServer: String
     let downloadStarted: String
@@ -95,6 +96,7 @@ struct Strings {
         thisDevice: "この端末",
         invalidUrl: "URL の形が正しくありません",
         otherLocalServer: "いま設定しているローカルサーバーの作品ではありません",
+        noLocalServer: "ローカルサーバーが設定されていません",
         localServerHint: "asmr.one と同じ形の API を持つ手元のサーバー（Kikoeru など）の URL。設定すると、その作品がダウンロードに並びます（例: http://192.168.1.10:8888）",
         localServer: "ローカルサーバー",
         downloadStarted: "ダウンロードを始めました",
@@ -150,6 +152,7 @@ struct Strings {
         thisDevice: "This device",
         invalidUrl: "This URL is not valid",
         otherLocalServer: "This work is not from the local server that is currently set",
+        noLocalServer: "No local server is set",
         localServerHint: "URL of your own server with the same API as asmr.one, such as Kikoeru. Once set, its works appear in Downloads (e.g. http://192.168.1.10:8888)",
         localServer: "Local server",
         downloadStarted: "Download started",
@@ -205,6 +208,7 @@ struct Strings {
         thisDevice: "此设备",
         invalidUrl: "URL 格式不正确",
         otherLocalServer: "此作品不属于当前设置的本地服务器",
+        noLocalServer: "未设置本地服务器",
         localServerHint: "与 asmr.one 使用相同 API 的自建服务器（如 Kikoeru）的 URL。设置后，其作品会显示在下载中（例：http://192.168.1.10:8888）",
         localServer: "本地服务器",
         downloadStarted: "已开始下载",
