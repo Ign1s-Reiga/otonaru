@@ -156,14 +156,17 @@ class Library internal constructor(
     /** 失敗を [failures] に流してから投げ直す。トークンが拒否されたらログアウトし、匿名でやり直す。 */
     private suspend fun <T> request(block: suspend () -> T): T = reporting { withAuthRetry(block) }
 
-    private inline fun <T> reporting(block: () -> T): T = try {
+    private inline fun <T> reporting(toastLocalServer: Boolean = true, block: () -> T): T = try {
         block()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         val status = (e as? ResponseException)?.response?.status?.value
+        val local = e as? LocalServerException
         // 401 はログインが要るということ。期限切れの知らせかログインを促す画面で伝わるので、トーストを重ねない
-        if (status != HttpStatusCode.Unauthorized.value) _failures.tryEmit(ApiFailure(status, otherLocalServer = e is LocalServerException))
+        if (status != HttpStatusCode.Unauthorized.value && (local == null || toastLocalServer)) {
+            _failures.tryEmit(ApiFailure(status, otherLocalServer = local?.notSet == false, noLocalServer = local?.notSet == true))
+        }
         throw e
     }
 
@@ -232,7 +235,8 @@ class Library internal constructor(
      */
     private fun localServer(key: String? = null): AsmrApi {
         val url = settings.value.localServer
-        if (url.isEmpty() || (key != null && key != workKey(key.substringAfterLast('-').toInt(), url))) throw LocalServerException()
+        if (url.isEmpty()) throw LocalServerException(notSet = true)
+        if (key != null && key != workKey(key.substringAfterLast('-').toInt(), url)) throw LocalServerException(notSet = false)
         return AsmrApi(url, api.client)
     }
 
@@ -331,9 +335,12 @@ class Library internal constructor(
     @Throws(Exception::class)
     suspend fun addToPlaylist(playlist: Playlist, works: List<Work>) = request { api.addToPlaylist(playlist.id, works.map { it.id }) }
 
-    /** ネットワーク優先。オフライン時はダウンロード済み作品の保存済みトラック一覧を使う。 */
+    /**
+     * ネットワーク優先。オフライン時はダウンロード済み作品の保存済みトラック一覧を使う。
+     * 作品ページはローカルサーバーの問題（[LocalServerException]）を画面に書くので、[toastLocalServer] を false にしてトーストを重ねない。
+     */
     @Throws(Exception::class)
-    suspend fun tracks(work: Work): List<Track> = reporting {
+    suspend fun tracks(work: Work, toastLocalServer: Boolean = true): List<Track> = reporting(toastLocalServer) {
         val cache = Path(workDir(work), TRACKS_FILE)
         val json = try {
             tracksJson(work).also { if (SystemFileSystem.exists(workDir(work))) writeText(cache, it) }
@@ -475,8 +482,14 @@ class Library internal constructor(
 /**
  * API の失敗。[status] は HTTP ステータス（応答が無かったときは null）。[sessionExpired] はトークンが拒否されてログアウトしたとき。
  * [otherLocalServer] は、設定中のローカルサーバーの作品ではないので通信しなかったとき（[LocalServerException]）。
+ * [noLocalServer] は、ローカルサーバーを設定していないので通信しなかったとき。
  */
-data class ApiFailure(val status: Int?, val sessionExpired: Boolean = false, val otherLocalServer: Boolean = false)
+data class ApiFailure(
+    val status: Int?,
+    val sessionExpired: Boolean = false,
+    val otherLocalServer: Boolean = false,
+    val noLocalServer: Boolean = false,
+)
 
 /** サイトと同じく、グローバルフィルターを検索キーワードの前に付ける。どちらも空なら通常の一覧（null）。 */
 internal fun searchKeyword(filter: String, keyword: String?): String? =

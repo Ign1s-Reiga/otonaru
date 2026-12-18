@@ -171,16 +171,20 @@ class LocalServerTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun saysSoWhenAWorkIsFromAnotherServer() = runTest {
+    fun saysWhyALocalWorkCannotBeOpened() = runTest {
         val failures = mutableListOf<ApiFailure>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { library.failures.toList(failures) }
         library.setLocalServer("http://nas.local")
 
-        assertFailsWith<LocalServerException> { library.work("local-pc.local_80-7") }
+        assertFalse(assertFailsWith<LocalServerException> { library.work("local-pc.local_80-7") }.notSet)
+        // 作品ページは理由を画面に書くので、トーストは出さない
+        assertFailsWith<LocalServerException> { library.tracks(Work(id = 7, title = "夜", server = "http://pc.local"), toastLocalServer = false) }
         online = false
         assertFailsWith<IOException> { library.work("local-nas.local_80-7") }
+        library.setLocalServer("")
+        assertTrue(assertFailsWith<LocalServerException> { library.work("local-nas.local_80-7") }.notSet)
 
-        assertEquals(listOf(ApiFailure(null, otherLocalServer = true), ApiFailure(null)), failures)
+        assertEquals(listOf(ApiFailure(null, otherLocalServer = true), ApiFailure(null), ApiFailure(null, noLocalServer = true)), failures)
     }
 
     @Test

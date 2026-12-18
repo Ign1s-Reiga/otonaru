@@ -102,6 +102,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
                 when {
                     failure.sessionExpired -> s.sessionExpired
                     failure.otherLocalServer -> s.otherLocalServer
+                    failure.noLocalServer -> s.noLocalServer
                     failure.status != null -> "${s.requestFailed} (HTTP ${failure.status})"
                     else -> s.requestFailed
                 }

@@ -104,11 +104,15 @@ fun WorkScreen(
     LaunchedEffect(work.key, attempt) {
         error = null
         try {
-            tracks = library.tracks(work)
+            tracks = library.tracks(work, toastLocalServer = false) // 理由はこの画面に書く
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = if (e is LocalServerException) s.otherLocalServer else e.message ?: e.toString()
+            error = when {
+                e !is LocalServerException -> e.message ?: e.toString()
+                e.notSet -> s.noLocalServer
+                else -> s.otherLocalServer
+            }
         }
     }
     val progress by library.progress.collectAsState()
