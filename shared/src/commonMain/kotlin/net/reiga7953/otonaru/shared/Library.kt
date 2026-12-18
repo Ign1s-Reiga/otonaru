@@ -192,7 +192,7 @@ class Library internal constructor(
 
     /** 作品に付けた自分の評価・感想・視聴進捗を、作品情報ごと取り直す（要ログイン）。 */
     @Throws(Exception::class)
-    suspend fun review(work: Work): Work = request { api.work(work.id) }
+    suspend fun review(work: Work): Work = request { api.userWork(work.id) }
 
     /**
      * [Work.key] だけ分かっている作品（別言語版・再生中の作品）を開くための作品情報。

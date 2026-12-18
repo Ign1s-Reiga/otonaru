@@ -11,6 +11,9 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -111,6 +114,7 @@ class ReviewApiTest {
                     """{"works":[{"id":7,"title":"t","progress":"listening","userRating":4,"review_text":null}],"pagination":{"currentPage":1,"pageSize":12,"totalCount":1}}""",
                     HttpStatusCode.OK, json,
                 )
+                "/api/work/7" -> respond("""{"id":7,"title":"t","progress":"listened","userRating":5,"review_text":"良い"}""", HttpStatusCode.OK, json)
                 else -> respond("{}", HttpStatusCode.OK, json)
             }
         }) {
@@ -126,6 +130,18 @@ class ReviewApiTest {
         assertEquals(ListenProgress.LISTENING, work.listenProgress)
         assertEquals(4, work.userRating)
         assertEquals("GET /api/review?order=updated_at&sort=desc&page=2&filter=listening ", requests.single())
+    }
+
+    @Test
+    fun readsOwnReviewFromTheWorkEndpoint() = runTest {
+        // workInfo には自分の評価・感想・視聴進捗が入らない
+        val dir = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString()
+        val work = Library(dir, dir, api).review(Work(id = 7, title = "t"))
+
+        assertEquals(ListenProgress.LISTENED, work.listenProgress)
+        assertEquals(5, work.userRating)
+        assertEquals("良い", work.reviewText)
+        assertEquals("GET /api/work/7? ", requests.single())
     }
 
     @Test

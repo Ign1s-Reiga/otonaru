@@ -121,9 +121,13 @@ class AsmrApi(
     suspend fun playlists(page: Int): PlaylistsPage =
         client.get(url("get-playlists", "page" to page, "pageSize" to PLAYLIST_PAGE_SIZE, "filterBy" to "all")) { auth() }.body()
 
-    /** ログイン中は自分の評価・感想・視聴進捗も入る。 */
+    /** 作品情報。自分の評価・感想・視聴進捗は入らない（[userWork]）。 */
     suspend fun work(id: Int): Work =
         client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "workInfo", id.toString()) }.buildString()) { auth() }.body()
+
+    /** 自分の評価・感想・視聴進捗も入った作品情報。サイトもログイン中の作品ページはこちらを読む。 */
+    suspend fun userWork(id: Int): Work =
+        client.get(URLBuilder(baseUrl).apply { appendPathSegments("api", "work", id.toString()) }.buildString()) { auth() }.body()
 
     /** 視聴進捗が [progress] の作品を、付けた（更新した）のが新しい順に。 */
     suspend fun progressWorks(progress: String, page: Int): WorksPage =
