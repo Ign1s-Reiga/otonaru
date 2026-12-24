@@ -337,7 +337,7 @@ internal fun parseTracks(json: String, localServer: String = ""): List<Track> {
 }
 
 /** http(s) 以外は null（理由は [resolveUrl] と同じ）。 */
-private fun https(url: String): String? = when {
+internal fun https(url: String): String? = when {
     url.startsWith("https://", ignoreCase = true) -> url
     url.startsWith("http://", ignoreCase = true) -> "https://" + url.drop(7)
     else -> null

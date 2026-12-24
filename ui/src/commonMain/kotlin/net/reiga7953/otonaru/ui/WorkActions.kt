@@ -3,6 +3,7 @@ package net.reiga7953.otonaru.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.DropdownMenu
@@ -10,6 +11,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.shared.Track
@@ -21,6 +25,7 @@ class WorkActions(
     val open: (Work) -> Unit,
     val play: (Work) -> Unit,
     val download: (Work) -> Unit,
+    val downloadToServer: (Work) -> Unit,
     val notify: (String) -> Unit,
 )
 
@@ -38,9 +43,19 @@ internal fun WorkMenu(work: Work, actions: WorkActions, expanded: Boolean, onDis
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         Action(s.play, Icons.Filled.PlayArrow) { actions.play(work) }
         Action(s.downloadAll, Icons.Filled.Download) { actions.download(work) }
+        if (actions.library.canDownloadToServer(work)) Action(s.downloadToServer, Icons.Filled.Dns) { actions.downloadToServer(work) }
         if (onAdd != null) Action(s.addToPlaylist, Icons.AutoMirrored.Filled.PlaylistAdd, onAdd)
         if (onSelect != null) Action(s.select, Icons.Filled.Checklist, onSelect)
     }
+}
+
+/** [work] をローカルサーバーにダウンロードさせられるか。まだ分からなければ、画面に出たときに確かめ直す。 */
+@Composable
+internal fun Library.canDownloadToServer(work: Work): Boolean {
+    val settings by settings.collectAsState()
+    val server by downloadServer.collectAsState()
+    LaunchedEffect(settings.localServer) { checkDownloadServer() }
+    return !work.local && server == settings.localServer
 }
 
 /**

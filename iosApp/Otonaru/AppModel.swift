@@ -19,6 +19,8 @@ final class AppModel {
     /// 削除のたびに増える。削除は progress を動かさないので、画面はこれも見て読み直す
     private(set) var deletions = 0
     private(set) var settings: Settings
+    /// ダウンロードを頼めると分かったローカルサーバーの URL
+    private(set) var downloadServer: String?
     /// プレイリストの名前を変えたか消した回数。一覧の画面は裏に残っているので、これを見て読み直す
     var playlistEdits = 0
     /// 数秒だけ出すバナーの文言と SF Symbol（API の失敗と、まとめて追加したなどの知らせ）
@@ -63,6 +65,9 @@ final class AppModel {
             library.watchSettings { [weak self] settings in
                 MainActor.assumeIsolated { self?.settings = settings }
             },
+            library.watchDownloadServer { [weak self] server in
+                MainActor.assumeIsolated { self?.downloadServer = server }
+            },
             library.watchFailures { [weak self] failure in
                 MainActor.assumeIsolated { self?.showFailure(failure) }
             },
@@ -101,6 +106,24 @@ final class AppModel {
                     id: t.id, title: t.title, artist: work.name, artworkURL: URL(string: work.mainCoverUrl), url: $0,
                     fallbackURL: isLocal ? URL(string: t.streamUrl) : nil, workKey: work.key
                 )
+            }
+        }
+    }
+
+    /// 設定中のローカルサーバーにダウンロードさせられる（asmr.one の）作品か
+    func canDownloadToServer(_ work: Work) -> Bool { downloadServer == settings.localServer && !work.local }
+
+    /// 画面を開いたときに呼ぶ。頼めると分かった後は通信しない
+    func checkDownloadServer() async { try? await library.checkDownloadServer() }
+
+    /// 失敗はバナーで知らせる（Library.failures）
+    func downloadToServer(_ work: Work) {
+        Task {
+            guard let started = try? await library.downloadToLocalServer(work: work) else { return }
+            if started.boolValue {
+                show(strings.serverDownloadStarted, symbol: "arrow.down.circle")
+            } else {
+                show(strings.serverDownloadUnsupported, symbol: "exclamationmark.triangle")
             }
         }
     }

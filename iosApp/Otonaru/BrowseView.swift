@@ -202,6 +202,7 @@ struct WorkGrid: View {
             footer.padding()
         }
         .task { if works.isEmpty { await loadMore() } }
+        .task(id: app.settings.localServer) { await app.checkDownloadServer() }
         .refreshable { await reload() }
         .sheet(item: $adding) { PlaylistPickerSheet(work: $0) }
     }
@@ -210,6 +211,9 @@ struct WorkGrid: View {
     @ViewBuilder private func quickActions(_ work: Work) -> some View {
         Button(app.strings.play, systemImage: "play.fill") { play(work) }
         Button(app.strings.downloadAll, systemImage: "arrow.down.circle") { download(work) }
+        if app.canDownloadToServer(work) {
+            Button(app.strings.downloadToServer, systemImage: "server.rack") { app.downloadToServer(work) }
+        }
         if playlists, app.settings.userName != nil {
             Button(app.strings.addToPlaylist, systemImage: "text.badge.plus") { adding = work }
             Button(app.strings.select, systemImage: "checkmark.circle") { toggle(work) }

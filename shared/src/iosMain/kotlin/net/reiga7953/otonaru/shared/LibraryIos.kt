@@ -15,6 +15,8 @@ fun Library.watchFailures(onChange: (ApiFailure) -> Unit): () -> Unit = watch(fa
 
 fun Library.watchSettings(onChange: (Settings) -> Unit): () -> Unit = watch(settings, onChange)
 
+fun Library.watchDownloadServer(onChange: (String?) -> Unit): () -> Unit = watch(downloadServer, onChange)
+
 private fun <T> watch(flow: Flow<T>, onChange: (T) -> Unit): () -> Unit {
     val job = CoroutineScope(Dispatchers.Main).launch { flow.collect { onChange(it) } }
     return { job.cancel() }

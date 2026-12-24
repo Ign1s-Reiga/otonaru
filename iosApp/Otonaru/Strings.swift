@@ -45,6 +45,7 @@ struct Strings {
     let localServerHint: String
     let localServer: String
     let downloadStarted: String
+    let downloadToServer, serverDownloadStarted, serverDownloadUnsupported: String
     let searchInPlaylist: String
     let more: String
     let save: String
@@ -100,6 +101,9 @@ struct Strings {
         localServerHint: "asmr.one と同じ形の API を持つ手元のサーバー（Kikoeru など）の URL。設定すると、その作品がダウンロードに並びます（例: http://192.168.1.10:8888）",
         localServer: "ローカルサーバー",
         downloadStarted: "ダウンロードを始めました",
+        downloadToServer: "ローカルサーバーにダウンロード",
+        serverDownloadStarted: "ローカルサーバーがダウンロードを始めました。終わってからサーバーでスキャンすると一覧に出ます",
+        serverDownloadUnsupported: "このローカルサーバーは、サーバーへのダウンロードに対応していません",
         searchInPlaylist: "プレイリスト内を検索",
         more: "その他",
         save: "保存",
@@ -156,6 +160,9 @@ struct Strings {
         localServerHint: "URL of your own server with the same API as asmr.one, such as Kikoeru. Once set, its works appear in Downloads (e.g. http://192.168.1.10:8888)",
         localServer: "Local server",
         downloadStarted: "Download started",
+        downloadToServer: "Download to local server",
+        serverDownloadStarted: "The local server started downloading. Scan on the server when it finishes to list the work",
+        serverDownloadUnsupported: "This local server does not support downloading to it",
         searchInPlaylist: "Search this playlist",
         more: "More",
         save: "Save",
@@ -212,6 +219,9 @@ struct Strings {
         localServerHint: "与 asmr.one 使用相同 API 的自建服务器（如 Kikoeru）的 URL。设置后，其作品会显示在下载中（例：http://192.168.1.10:8888）",
         localServer: "本地服务器",
         downloadStarted: "已开始下载",
+        downloadToServer: "下载到本地服务器",
+        serverDownloadStarted: "本地服务器已开始下载。完成后在服务器上扫描，作品就会出现在列表中",
+        serverDownloadUnsupported: "此本地服务器不支持下载到服务器",
         searchInPlaylist: "在播放列表中搜索",
         more: "更多",
         save: "保存",
