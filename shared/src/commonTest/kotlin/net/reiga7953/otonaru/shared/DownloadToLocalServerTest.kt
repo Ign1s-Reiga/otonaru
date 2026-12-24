@@ -133,6 +133,20 @@ class DownloadToLocalServerTest {
     }
 
     @Test
+    fun keepsNamesInAFolderApart() {
+        fun file(title: String) = TrackNode("audio", title, mediaDownloadUrl = "https://a/$title")
+        val tree = listOf(
+            file("Q?.mp3"), file("Q:.mp3"), file("q_.MP3"), file("a.mp3"),
+            TrackNode("folder", "本編?", children = listOf(file("a.mp3"))),
+            TrackNode("folder", "本編:", children = listOf(file("a.mp3"))),
+        ).forServer()
+
+        assertEquals(listOf("Q_.mp3", "_Q_.mp3", "__q_.MP3", "a.mp3", "本編_", "_本編_"), tree.map { it.title })
+        assertEquals(listOf("a.mp3", "a.mp3"), tree.flatMap { it.children }.map { it.title }) // 別のフォルダーなら同じ名前のまま
+        assertEquals("https://a/Q:.mp3", tree[1].mediaDownloadUrl)
+    }
+
+    @Test
     fun sendsOnlyAWorkNumberAsTheFolderName() = runTest {
         assertFailsWith<IllegalArgumentException> { library.downloadToLocalServer(work.copy(sourceId = "../RJ01683351")) }
         assertNull(sent)
