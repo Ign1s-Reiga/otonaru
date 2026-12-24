@@ -105,6 +105,21 @@ final class AppModel {
         }
     }
 
+    /// ローカルサーバーを設定していて、そこにダウンロードさせられる（asmr.one の）作品か
+    func canDownloadToServer(_ work: Work) -> Bool { !settings.localServer.isEmpty && !work.local }
+
+    /// 失敗はバナーで知らせる（Library.failures）
+    func downloadToServer(_ work: Work) {
+        Task {
+            guard let started = try? await library.downloadToLocalServer(work: work) else { return }
+            if started.boolValue {
+                show(strings.serverDownloadStarted, symbol: "arrow.down.circle")
+            } else {
+                show(strings.serverDownloadUnsupported, symbol: "exclamationmark.triangle")
+            }
+        }
+    }
+
     /// 上にバナーを数秒だけ出す
     func show(_ message: String, symbol: String) {
         failureMessage = message

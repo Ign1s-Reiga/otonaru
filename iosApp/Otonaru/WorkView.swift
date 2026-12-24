@@ -79,8 +79,16 @@ struct WorkView: View {
                 }
                 // 評価・販売数・金額・DLsite へのリンクなどはこのシートに
                 Button(app.strings.workDetails, systemImage: "info.circle") { showsDetails = true }
-                Button(app.strings.downloadAll, systemImage: "arrow.down.circle") {
-                    if let tracks { app.library.download(work: work, tracks: tracks) }
+                // ローカルサーバーがあれば、押したときにダウンロード先を選ぶ
+                if app.canDownloadToServer(work) {
+                    Menu {
+                        downloadButton
+                        Button(app.strings.downloadToServer, systemImage: "server.rack") { app.downloadToServer(work) }
+                    } label: {
+                        Label(app.strings.download, systemImage: "arrow.down.circle")
+                    }
+                } else {
+                    downloadButton
                 }
                 if loggedIn {
                     Button(app.strings.addToPlaylist, systemImage: "text.badge.plus") { showsPlaylists = true }
@@ -120,6 +128,12 @@ struct WorkView: View {
         }
         .sheet(isPresented: $showsPlaylists) { PlaylistPickerSheet(work: work) }
         .sheet(isPresented: $showsDetails) { WorkDetailsSheet(work: work) }
+    }
+
+    private var downloadButton: some View {
+        Button(app.strings.downloadAll, systemImage: "arrow.down.circle") {
+            if let tracks { app.library.download(work: work, tracks: tracks) }
+        }
     }
 
     private var header: some View {

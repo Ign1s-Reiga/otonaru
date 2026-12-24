@@ -173,6 +173,17 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
                     notify(if (done) s.downloaded else s.downloadStarted)
                 }
             },
+            downloadToServer = { work ->
+                scope.launch {
+                    try {
+                        notify(if (library.downloadToLocalServer(work)) s.serverDownloadStarted else s.serverDownloadUnsupported)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // スナックバーで知らせ済み（Library.failures）
+                    }
+                }
+            },
             notify = ::notify,
         )
     }
@@ -232,6 +243,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
             is Route.WorkRoute -> WorkScreen(
                 top.work, library, state, modifier,
                 onPlay = { queue, index -> starting?.cancel(); player.play(queue, index) },
+                onDownloadToServer = { actions.downloadToServer(top.work) },
                 onSearch = ::openSearch,
                 onOpenWork = ::openWorkByKey,
             )

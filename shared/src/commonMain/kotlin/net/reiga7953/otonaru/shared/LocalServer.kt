@@ -1,10 +1,19 @@
 package net.reiga7953.otonaru.shared
 
+import io.ktor.client.call.body
+import io.ktor.client.plugins.ResponseException
+import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
+import io.ktor.http.contentType
 import io.ktor.http.encodeURLPath
 import io.ktor.http.hostWithPort
 import io.ktor.http.protocolWithAuthority
+import kotlinx.serialization.Serializable
 
 // ローカルサーバー（Kikoeru など、asmr.one と同じ形の API を持つ手元のサーバー）の応答を、asmr.one と同じ形にそろえる。
 
@@ -73,6 +82,55 @@ internal fun TrackNode.fromLocalServer(baseUrl: String): TrackNode {
         children = children.map { it.fromLocalServer(baseUrl) },
     )
 }
+
+/**
+ * ローカルサーバーに [tree] のファイルを [host]（asmr.one）から自分でダウンロードさせる。Kikoeru（Number178 版）の「同期」機能で、
+ * 作品は最初のローカルの媒体庫の [code] フォルダーに入る。頼めないサーバー（機能が無い・ログインが要る・媒体庫が無い）なら false。
+ * shortcut: サーバーは 1 ファイルの失敗を知らせず、終わっても自分では一覧に載せない。進み具合を出すなら GET /api/syncer/task を読む。
+ */
+internal suspend fun AsmrApi.downloadOnServer(code: String, host: String, tree: List<TrackNode>): Boolean {
+    try {
+        val folder = client.get("$baseUrl/api/config/admin").body<ServerConfigResponse>().config.rootFolders.firstOrNull { it.type == "local" }
+            ?: return false
+        client.post("$baseUrl/api/syncer") {
+            contentType(ContentType.Application.Json)
+            setBody(SyncRequest(host, code, folder.name, overwrite = false, treeTracks = tree))
+        }
+    } catch (e: ResponseException) {
+        when {
+            e.response.status.value in listOf(401, 403, 404) -> return false
+            "same code task" in e.response.bodyAsText() -> {} // 前に頼んだ分をまだダウンロードしている
+            else -> throw e
+        }
+    }
+    return true
+}
+
+/** サーバーに渡す分だけのツリー。サーバーは名前をそのままパスにつなぐので、フォルダーの外を指せないようにする。 */
+internal fun List<TrackNode>.forServer(): List<TrackNode> = mapNotNull { node ->
+    val title = safeName(node.title)
+    if (node.type == "folder") TrackNode("folder", title, children = node.children.forServer())
+    else node.mediaDownloadUrl?.let(::https)?.let { TrackNode(node.type, title, mediaDownloadUrl = it) }
+}
+
+@Serializable
+private class ServerConfigResponse(val config: ServerConfig)
+
+@Serializable
+private class ServerConfig(val rootFolders: List<RootFolder> = emptyList())
+
+/** [type] は新しい版だけにある。ローカル以外（openlist）には書き込めない。 */
+@Serializable
+private class RootFolder(val name: String, val type: String = "local")
+
+@Serializable
+private class SyncRequest(
+    val host: String,
+    val code: String,
+    val rootFolderName: String,
+    val overwrite: Boolean,
+    val treeTracks: List<TrackNode>,
+)
 
 /**
  * 次のページがあると言えるときだけ続きを読む。ページ送りの項目が無いか、頼んだページと違うものを返すサーバーでは、

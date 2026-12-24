@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -92,6 +93,7 @@ fun WorkScreen(
     state: PlayerState,
     modifier: Modifier = Modifier,
     onPlay: (queue: List<QueueItem>, index: Int) -> Unit,
+    onDownloadToServer: () -> Unit,
     /** タグ・CV・サークルを押したとき。title は画面上部の表示、keyword は検索条件。 */
     onSearch: (title: String, keyword: String) -> Unit,
     /** 別言語版を押したとき。その作品のページを開く。 */
@@ -183,6 +185,12 @@ fun WorkScreen(
                     OutlinedButton(onClick = { library.download(work, list) }, enabled = list.isNotEmpty()) {
                         Icon(Icons.Filled.Download, contentDescription = null)
                         Text(s.downloadAll)
+                    }
+                    if (settings.localServer.isNotEmpty() && !work.local) {
+                        OutlinedButton(onClick = onDownloadToServer) {
+                            Icon(Icons.Filled.Dns, contentDescription = null)
+                            Text(s.downloadToServer)
+                        }
                     }
                     if (loggedIn) {
                         OutlinedButton(onClick = { showPlaylists = true }) {

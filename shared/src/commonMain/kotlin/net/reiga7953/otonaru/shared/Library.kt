@@ -415,6 +415,17 @@ class Library internal constructor(
     }
 
     /**
+     * asmr.one の作品を、設定中のローカルサーバーにダウンロードさせる（字幕や画像も含めた全ファイル）。
+     * 頼めたら true。サーバーがこの機能に対応していなければ false。
+     */
+    @Throws(Exception::class)
+    suspend fun downloadToLocalServer(work: Work): Boolean = reporting {
+        require(!work.local && WORK_CODE.matches(work.sourceId)) { "not a work of asmr.one: ${work.key}" }
+        val server = localServer()
+        server.downloadOnServer(work.sourceId, api.baseUrl, AsmrJson.decodeFromString<List<TrackNode>>(tracksJson(work)).forServer())
+    }
+
+    /**
      * 1 曲を消す。音声が 1 つも残らなければ作品ごと消し、ダウンロード一覧からも外す。
      * 順番待ちの曲がある作品は残す（後から書かれるファイルが work.json の無いフォルダーに入り、一覧から漏れるため）。
      */
@@ -476,6 +487,9 @@ class Library internal constructor(
         /** 候補の一覧が取れなかったとき、次に取りに行くまでの間。 */
         private val SUGGESTION_RETRY = 30.seconds
         const val TRACKS_FILE = "tracks.json"
+
+        /** サーバーで保存先のフォルダー名になるので、番号の形だけを通す。 */
+        private val WORK_CODE = Regex("[A-Z]{2}[0-9]{6,8}")
     }
 }
 

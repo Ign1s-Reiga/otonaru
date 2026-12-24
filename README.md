@@ -22,4 +22,12 @@ asmr.one を視聴する Kotlin Multiplatform アプリ（iOS / Android / Deskto
 
 作品の `id` は整数で、`id` と `title` 以外の項目は省けます。`pagination` が無ければ 1 回の応答で全部とみなします。URL は絶対でも `/` からのパスでもかまいません。iOS の http は IP アドレスか `.local` の名前だけで使えます。
 
+### ローカルサーバーへのダウンロード
+
+[Number178 版の Kikoeru](https://github.com/Number178/kikoeru-express) なら、作品カードのメニューと作品ページの「ローカルサーバーにダウンロード」で、asmr.one の作品をサーバーに直接ダウンロードさせられます。アプリは Kikoeru の同期機能（`GET /api/config/admin` と `POST /api/syncer`）に頼むだけなので、始まればアプリを閉じてもかまいません。
+
+- 保存先は、サーバーの最初のローカルの媒体庫にある `RJ…` フォルダーです。
+- 進み具合は、サーバーの管理画面の「同步」で確かめます。取れなかったファイルはそこに出ませんが、もう一度頼むと、無いファイルだけをダウンロードします。
+- 一覧に出すには、終わってからサーバーでスキャンします。サーバーの設定で `enableFileWatcher` を有効にすると自動で載ります。
+
 ソースは MIT License です。デスクトップ版の配布物は vlcj（GPL v3）と libvlc を含むため GPL v3 の条件で配布します（[THIRD_PARTY_NOTICES](desktopApp/appResources/common/THIRD_PARTY_NOTICES.txt)）。
