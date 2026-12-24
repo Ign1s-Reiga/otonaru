@@ -190,7 +190,7 @@ private struct PlaylistCard: View {
         .background(Palette.surfaceContainer)
         .clipShape(.rect(cornerRadius: 16))
         .contentShape(.rect(cornerRadius: 16))
-        .task(id: "\(playlist.id):\(playlist.worksCount):\(reloads)") {
+        .task(id: "\(playlist.id):\(playlist.worksCount):\(playlist.mainCoverUrl):\(reloads)") {
             // 取り直せなかったら、出しているカバーのまま（try? だと失敗も「カバーなし」になって消える）
             do { cover = try await app.library.playlistCover(playlist: playlist) } catch {}
         }
