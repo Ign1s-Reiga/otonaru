@@ -98,16 +98,6 @@ class Library internal constructor(
         apply(_settings.value)
     }
 
-    /**
-     * 作品一覧を 1 回の通信でサイトの最大（96 件）まで取り、通信の回数を減らす。下まで来たら足していくスマホで使う。
-     * 既定（false）は各 API の既定の件数。
-     */
-    var largePages: Boolean
-        get() = api.worksPageSize != null
-        set(value) {
-            api.worksPageSize = if (value) AsmrApi.MAX_PAGE_SIZE else null
-        }
-
     fun setTheme(theme: ThemeMode) = updateSettings { it.copy(theme = theme) }
     fun setLanguage(language: Language) = updateSettings { it.copy(language = language) }
     fun setServer(server: Server) = updateSettings { it.copy(server = server) }
@@ -241,7 +231,7 @@ class Library internal constructor(
         val url = settings.value.localServer
         if (url.isEmpty()) throw LocalServerException(notSet = true)
         if (key != null && key != workKey(key.substringAfterLast('-').toInt(), url)) throw LocalServerException(notSet = false)
-        return AsmrApi(url, api.client)
+        return AsmrApi(url, api.client, worksPageSize = null)
     }
 
     private suspend fun tracksJson(work: Work): String =

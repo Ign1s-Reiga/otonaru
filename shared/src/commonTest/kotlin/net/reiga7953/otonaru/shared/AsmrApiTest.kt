@@ -129,7 +129,7 @@ class ReviewApiTest {
 
         assertEquals(ListenProgress.LISTENING, work.listenProgress)
         assertEquals(4, work.userRating)
-        assertEquals("GET /api/review?order=updated_at&sort=desc&page=2&filter=listening ", requests.single())
+        assertEquals("GET /api/review?order=updated_at&sort=desc&page=2&filter=listening&pageSize=96 ", requests.single())
     }
 
     @Test
@@ -214,9 +214,9 @@ class PlaylistApiTest {
 
         assertEquals(
             listOf(
-                "GET /api/playlist/get-playlist-works?id=p2&page=1&pageSize=24 ",
+                "GET /api/playlist/get-playlist-works?id=p2&page=1&pageSize=96 ",
                 "POST /api/playlist/get-playlist-works-by-keyword? " +
-                    """{"id":"p2","keyword":"耳かき","page":2,"pageSize":24,"orderBy":"create_date","sort":"desc","subtitlesOnly":false,"localSubtitledWorks":[],"includeTranslationWorks":true}""",
+                    """{"id":"p2","keyword":"耳かき","page":2,"pageSize":96,"orderBy":"create_date","sort":"desc","subtitlesOnly":false,"localSubtitledWorks":[],"includeTranslationWorks":true}""",
             ),
             requests,
         )

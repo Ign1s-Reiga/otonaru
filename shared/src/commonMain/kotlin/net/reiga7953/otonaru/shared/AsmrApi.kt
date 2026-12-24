@@ -62,13 +62,11 @@ private const val CACHED_URLS = 100
 class AsmrApi(
     baseUrl: String = DEFAULT_BASE_URL,
     val client: HttpClient = defaultHttpClient(),
+    /** 作品一覧（一覧・検索・履歴）の 1 ページの件数。null ならサーバーの既定に任せる（ローカルサーバー）。 */
+    private val worksPageSize: Int? = PAGE_SIZE,
 ) {
     @Volatile
     var baseUrl: String = baseUrl
-
-    /** 作品一覧（一覧・検索・履歴・プレイリストの中身）の 1 ページの件数。null は各 API の既定（作品は 20 件、プレイリストの中身は 24 件）。 */
-    @Volatile
-    var worksPageSize: Int? = null
 
     /** ログイン中は API 要求に Bearer トークンを付ける。 */
     @Volatile
@@ -119,7 +117,7 @@ class AsmrApi(
     // --- プレイリスト（要ログイン）。エンドポイントはサイトの Web 版と同じ ---
 
     suspend fun playlists(page: Int): PlaylistsPage =
-        client.get(url("get-playlists", "page" to page, "pageSize" to PLAYLIST_PAGE_SIZE, "filterBy" to "all")) { auth() }.body()
+        client.get(url("get-playlists", "page" to page, "pageSize" to PAGE_SIZE, "filterBy" to "all")) { auth() }.body()
 
     /** 作品情報。自分の評価・感想・視聴進捗は入らない（[userWork]）。 */
     suspend fun work(id: Int): Work =
@@ -150,7 +148,7 @@ class AsmrApi(
     }
 
     /** 追加が新しい順。[keyword] があれば、サイトと同じ検索構文でプレイリストの中から探す。 */
-    suspend fun playlistWorks(id: String, page: Int, pageSize: Int = worksPageSize ?: WORKS_PAGE_SIZE, keyword: String? = null): WorksPage =
+    suspend fun playlistWorks(id: String, page: Int, pageSize: Int = PAGE_SIZE, keyword: String? = null): WorksPage =
         if (keyword.isNullOrBlank()) {
             client.get(url("get-playlist-works", "id" to id, "page" to page, "pageSize" to pageSize)) { auth() }.body()
         } else {
@@ -166,7 +164,7 @@ class AsmrApi(
         var page = 1
         do {
             val result: PlaylistsPage = client.get(
-                url("get-work-exist-status-in-my-playlists", "workID" to workId, "page" to page++, "pageSize" to PLAYLIST_PAGE_SIZE, "version" to 2),
+                url("get-work-exist-status-in-my-playlists", "workID" to workId, "page" to page++, "pageSize" to PAGE_SIZE, "version" to 2),
             ) { auth() }.body()
             addAll(result.playlists)
         } while (result.pagination.hasNext && result.playlists.isNotEmpty())
@@ -177,7 +175,7 @@ class AsmrApi(
         var page = 1
         do {
             val result: PlaylistsPage = client.get(
-                url("get-playlists", "page" to page++, "pageSize" to PLAYLIST_PAGE_SIZE, "filterBy" to "owned"),
+                url("get-playlists", "page" to page++, "pageSize" to PAGE_SIZE, "filterBy" to "owned"),
             ) { auth() }.body()
             addAll(result.playlists)
         } while (result.pagination.hasNext && result.playlists.isNotEmpty())
@@ -256,12 +254,9 @@ class AsmrApi(
 
     companion object {
         val DEFAULT_BASE_URL = Server.ORIGINAL.url
-        // サイトが返すのは 1 ページ 96 件まで（これより大きく頼んでも 96 件で切れ、次のページとずれる）
-        private const val PLAYLIST_PAGE_SIZE = 96
-
-        // サイトで選べる件数の最大。作品一覧はもっと大きくても返るが、1 回の応答が重くなって最初の表示が遅れる
-        internal const val MAX_PAGE_SIZE = 96
-        private const val WORKS_PAGE_SIZE = 24
+        // 要求の回数を減らすため、サイトで選べる最大にする。プレイリストはこれより大きく頼んでも 96 件で切れ、次のページとずれる。
+        // 作品一覧はもっと大きくても返るが、1 回の応答が重くなって最初の表示が遅れる
+        private const val PAGE_SIZE = 96
     }
 }
 
