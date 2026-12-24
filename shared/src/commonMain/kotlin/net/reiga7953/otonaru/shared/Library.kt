@@ -248,7 +248,8 @@ class Library internal constructor(
         request { api.playlistWorks(playlist.id, page, keyword = keyword) }
 
     /**
-     * カード表示でプレイリストの顔にするカバー。サイトの並びは追加が新しい順なので、先頭の 1 件だけ取る。
+     * カード表示でプレイリストの顔にするカバー。一覧の応答に入っていればそれを使い、通信しない。
+     * 入っていなければ中身の先頭（サイトの並びは追加が新しい順）の 1 件だけ取る。
      * カードの数だけ呼ばれるので、失敗してもトーストは出さない（呼び出し側は無ければアイコンにする）。
      * 一度取ったものは覚えておき、カードが画面の外に出て作り直されても取り直さない（作品数が変わったときと、[forgetPlaylistCovers] の後は取り直す）。
      */
@@ -262,8 +263,9 @@ class Library internal constructor(
         return url
     }
 
-    /** 覚えているカバー（通信しない）。カードを作った最初の描画から出すのに使う。 */
-    fun cachedPlaylistCover(playlist: Playlist): String? = covers.value.second[coverKey(playlist)]
+    /** 一覧の応答に入っていたか、覚えているカバー（通信しない）。カードを作った最初の描画から出すのに使う。 */
+    fun cachedPlaylistCover(playlist: Playlist): String? =
+        if (playlist.worksCount == 0) null else https(playlist.mainCoverUrl) ?: covers.value.second[coverKey(playlist)]
 
     /** 覚えたカバーを捨てる。引っ張って更新したときに呼ぶ（作品数が同じでも先頭の作品は入れ替わりうる）。 */
     fun forgetPlaylistCovers() = covers.update { (gen, _) -> gen + 1 to emptyMap() }

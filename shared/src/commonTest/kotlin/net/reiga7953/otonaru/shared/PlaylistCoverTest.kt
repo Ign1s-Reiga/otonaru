@@ -57,6 +57,20 @@ class PlaylistCoverTest {
     }
 
     @Test
+    fun coverInTheListIsUsedWithoutARequest() = runTest {
+        val playlist = AsmrJson.decodeFromString<Playlist>("""{"id":"p","name":"n","works_count":3,"mainCoverUrl":"https://example.com/list.jpg"}""")
+
+        assertEquals("https://example.com/list.jpg", library.cachedPlaylistCover(playlist))
+        assertEquals("https://example.com/list.jpg", library.playlistCover(playlist))
+        assertNull(library.playlistCover(playlist.copy(worksCount = 0))) // 空のプレイリストはアイコン
+        assertEquals(0, requests)
+
+        // 画像の URL として使えないものは無視して、中身の先頭から取る
+        assertEquals("https://example.com/1.jpg", library.playlistCover(playlist.copy(mainCoverUrl = "/static/cover.jpg")))
+        assertEquals(1, requests)
+    }
+
+    @Test
     fun forgettingCoversFetchesThemAgain() = runTest {
         val playlist = Playlist(id = "p", name = "n", worksCount = 3)
         library.playlistCover(playlist)

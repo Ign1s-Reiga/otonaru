@@ -273,7 +273,7 @@ private fun LayoutToggle(cards: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 private fun PlaylistCard(library: Library, playlist: Playlist, reloads: Int, onClick: () -> Unit) {
     val s = LocalStrings.current
-    val cover by produceState(library.cachedPlaylistCover(playlist), playlist.id, playlist.worksCount, reloads) {
+    val cover by produceState(library.cachedPlaylistCover(playlist), playlist, reloads) {
         value = try {
             library.playlistCover(playlist)
         } catch (e: CancellationException) {

@@ -15,6 +15,8 @@ data class Playlist(
     @SerialName("user_name") val userName: String = "",
     /** 「作品がどのプレイリストに入っているか」を問い合わせたときだけ意味を持つ。 */
     val exist: Boolean = false,
+    /** 一覧の応答に入っているカバー。サイトのカードもこれを出す。 */
+    val mainCoverUrl: String = "",
 ) {
     /** サイトが自動で作る消せないプレイリスト（お気に入り・マーク済み）。 */
     val isSystem: Boolean get() = name.startsWith(SYSTEM_PREFIX)
