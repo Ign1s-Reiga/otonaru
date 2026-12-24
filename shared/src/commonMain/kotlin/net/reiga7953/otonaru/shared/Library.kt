@@ -71,6 +71,10 @@ class Library internal constructor(
 
     /** API の失敗（ログインを除く）とログインの期限切れ。画面はトースト（スナックバー・バナー）で知らせる。続けて失敗したら最後の 1 件だけ残す。 */
     val failures: SharedFlow<ApiFailure> = _failures.asSharedFlow()
+    private val _downloadServer = MutableStateFlow<String?>(null)
+
+    /** [downloadToLocalServer] を頼めると分かったローカルサーバーの URL。設定中のものと同じ間だけ、画面に項目を出す。 */
+    val downloadServer: StateFlow<String?> = _downloadServer.asStateFlow()
     private val workJobs = MutableStateFlow<Map<String, Job>>(emptyMap())
     private val suggestionLock = Mutex()
     private var suggestionLoad: Deferred<SuggestionIndex>? = null
@@ -412,6 +416,14 @@ class Library internal constructor(
                 if (cause is CancellationException) _progress.update { it - track.id }
             }
         }
+    }
+
+    /** 設定中のローカルサーバーにダウンロードを頼めるかを確かめ、[downloadServer] に入れる。頼めると分かったら、もう通信しない。 */
+    suspend fun checkDownloadServer() {
+        val url = settings.value.localServer
+        if (url.isEmpty() || url == downloadServer.value) return
+        // 確かめている間に設定が変わっていたら、新しいサーバーの結果を消さない
+        if (AsmrApi(url, api.client).canDownloadOnServer() && url == settings.value.localServer) _downloadServer.value = url
     }
 
     /**

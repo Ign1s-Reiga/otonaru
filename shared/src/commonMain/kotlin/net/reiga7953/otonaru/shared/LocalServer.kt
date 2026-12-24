@@ -13,6 +13,7 @@ import io.ktor.http.contentType
 import io.ktor.http.encodeURLPath
 import io.ktor.http.hostWithPort
 import io.ktor.http.protocolWithAuthority
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 
 // ローカルサーバー（Kikoeru など、asmr.one と同じ形の API を持つ手元のサーバー）の応答を、asmr.one と同じ形にそろえる。
@@ -84,6 +85,18 @@ internal fun TrackNode.fromLocalServer(baseUrl: String): TrackNode {
 }
 
 /**
+ * [downloadOnServer] を頼めるサーバーか。フォークの名前や版ではなく、同期の API が答えるかで見分ける（同じ機能を取り込んだ別のフォークでも使える）。
+ * つながらないときも false。
+ */
+internal suspend fun AsmrApi.canDownloadOnServer(): Boolean = try {
+    client.get("$baseUrl/api/syncer/task").body<SyncResponse>().success
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    false
+}
+
+/**
  * ローカルサーバーに [tree] のファイルを [host]（asmr.one）から自分でダウンロードさせる。Kikoeru（Number178 版）の「同期」機能で、
  * 作品は最初のローカルの媒体庫の [code] フォルダーに入る。頼めないサーバー（機能が無い・ログインが要る・媒体庫が無い）なら false。
  * shortcut: サーバーは 1 ファイルの失敗を知らせず、終わっても自分では一覧に載せない。進み具合を出すなら GET /api/syncer/task を読む。
@@ -92,18 +105,17 @@ internal suspend fun AsmrApi.downloadOnServer(code: String, host: String, tree: 
     try {
         val folder = client.get("$baseUrl/api/config/admin").body<ServerConfigResponse>().config.rootFolders.firstOrNull { it.type == "local" }
             ?: return false
-        client.post("$baseUrl/api/syncer") {
+        return client.post("$baseUrl/api/syncer") {
             contentType(ContentType.Application.Json)
             setBody(SyncRequest(host, code, folder.name, overwrite = false, treeTracks = tree))
-        }
+        }.body<SyncResponse>().success
     } catch (e: ResponseException) {
-        when {
-            e.response.status.value in listOf(401, 403, 404) -> return false
-            "same code task" in e.response.bodyAsText() -> {} // 前に頼んだ分をまだダウンロードしている
+        return when {
+            e.response.status.value in listOf(401, 403, 404) -> false
+            "same code task" in e.response.bodyAsText() -> true // 前に頼んだ分をまだダウンロードしている
             else -> throw e
         }
     }
-    return true
 }
 
 /** サーバーに渡す分だけのツリー。サーバーは名前をそのままパスにつなぐので、フォルダーの外を指せないようにする。 */
@@ -122,6 +134,9 @@ private class ServerConfig(val rootFolders: List<RootFolder> = emptyList())
 /** [type] は新しい版だけにある。ローカル以外（openlist）には書き込めない。 */
 @Serializable
 private class RootFolder(val name: String, val type: String = "local")
+
+@Serializable
+private class SyncResponse(val success: Boolean = false)
 
 @Serializable
 private class SyncRequest(

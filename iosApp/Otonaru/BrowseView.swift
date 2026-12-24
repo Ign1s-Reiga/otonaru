@@ -202,6 +202,7 @@ struct WorkGrid: View {
             footer.padding()
         }
         .task { if works.isEmpty { await loadMore() } }
+        .task(id: app.settings.localServer) { await app.checkDownloadServer() }
         .refreshable { await reload() }
         .sheet(item: $adding) { PlaylistPickerSheet(work: $0) }
     }

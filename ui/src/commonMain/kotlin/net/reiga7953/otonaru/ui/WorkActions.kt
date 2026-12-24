@@ -11,6 +11,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -32,7 +33,6 @@ class WorkActions(
 @Composable
 internal fun WorkMenu(work: Work, actions: WorkActions, expanded: Boolean, onDismiss: () -> Unit, onAdd: (() -> Unit)?, onSelect: (() -> Unit)?) {
     val s = LocalStrings.current
-    val settings by actions.library.settings.collectAsState()
 
     @Composable
     fun Action(label: String, icon: ImageVector, onClick: () -> Unit) = DropdownMenuItem(
@@ -43,10 +43,19 @@ internal fun WorkMenu(work: Work, actions: WorkActions, expanded: Boolean, onDis
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         Action(s.play, Icons.Filled.PlayArrow) { actions.play(work) }
         Action(s.downloadAll, Icons.Filled.Download) { actions.download(work) }
-        if (settings.localServer.isNotEmpty() && !work.local) Action(s.downloadToServer, Icons.Filled.Dns) { actions.downloadToServer(work) }
+        if (actions.library.canDownloadToServer(work)) Action(s.downloadToServer, Icons.Filled.Dns) { actions.downloadToServer(work) }
         if (onAdd != null) Action(s.addToPlaylist, Icons.AutoMirrored.Filled.PlaylistAdd, onAdd)
         if (onSelect != null) Action(s.select, Icons.Filled.Checklist, onSelect)
     }
+}
+
+/** [work] をローカルサーバーにダウンロードさせられるか。まだ分からなければ、画面に出たときに確かめ直す。 */
+@Composable
+internal fun Library.canDownloadToServer(work: Work): Boolean {
+    val settings by settings.collectAsState()
+    val server by downloadServer.collectAsState()
+    LaunchedEffect(settings.localServer) { checkDownloadServer() }
+    return !work.local && server == settings.localServer
 }
 
 /**

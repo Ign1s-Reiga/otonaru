@@ -24,7 +24,7 @@ asmr.one を視聴する Kotlin Multiplatform アプリ（iOS / Android / Deskto
 
 ### ローカルサーバーへのダウンロード
 
-[Number178 版の Kikoeru](https://github.com/Number178/kikoeru-express) なら、作品カードのメニューと作品ページの「ローカルサーバーにダウンロード」で、asmr.one の作品をサーバーに直接ダウンロードさせられます。アプリは Kikoeru の同期機能（`GET /api/config/admin` と `POST /api/syncer`）に頼むだけなので、始まればアプリを閉じてもかまいません。
+[Number178 版の Kikoeru](https://github.com/Number178/kikoeru-express) なら、作品カードのメニューと作品ページの「ローカルサーバーにダウンロード」で、asmr.one の作品をサーバーに直接ダウンロードさせられます。アプリは Kikoeru の同期機能（`GET /api/config/admin` と `POST /api/syncer`）に頼むだけなので、始まればアプリを閉じてもかまいません。項目は、`GET /api/syncer/task` が `{"success": true}` を返すサーバーでだけ出ます。版やフォークの名前は見ないので、同じ API があれば他のサーバーでも使えます。
 
 - 保存先は、サーバーの最初のローカルの媒体庫にある `RJ…` フォルダーです。
 - 進み具合は、サーバーの管理画面の「同步」で確かめます。取れなかったファイルはそこに出ませんが、もう一度頼むと、無いファイルだけをダウンロードします。

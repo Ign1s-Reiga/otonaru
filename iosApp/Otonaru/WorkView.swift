@@ -79,7 +79,7 @@ struct WorkView: View {
                 }
                 // 評価・販売数・金額・DLsite へのリンクなどはこのシートに
                 Button(app.strings.workDetails, systemImage: "info.circle") { showsDetails = true }
-                // ローカルサーバーがあれば、押したときにダウンロード先を選ぶ
+                // ローカルサーバーに頼めれば、押したときにダウンロード先を選ぶ
                 if app.canDownloadToServer(work) {
                     Menu {
                         downloadButton
@@ -121,6 +121,7 @@ struct WorkView: View {
             }
         }
         .task { await load() }
+        .task(id: app.settings.localServer) { await app.checkDownloadServer() }
         .task(id: app.settings.userName) {
             review = nil
             reviewFailed = false

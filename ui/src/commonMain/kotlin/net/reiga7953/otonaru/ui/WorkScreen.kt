@@ -186,7 +186,7 @@ fun WorkScreen(
                         Icon(Icons.Filled.Download, contentDescription = null)
                         Text(s.downloadAll)
                     }
-                    if (settings.localServer.isNotEmpty() && !work.local) {
+                    if (library.canDownloadToServer(work)) {
                         OutlinedButton(onClick = onDownloadToServer) {
                             Icon(Icons.Filled.Dns, contentDescription = null)
                             Text(s.downloadToServer)

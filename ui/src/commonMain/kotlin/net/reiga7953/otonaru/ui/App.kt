@@ -112,6 +112,9 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
     // 起動時にログインがまだ有効か確かめる（期限切れならログアウトし、上のスナックバーで知らせる）
     LaunchedEffect(library) { library.checkSession() }
 
+    // カードのメニューを開く前に確かめておく（開いてから項目が増えないように）
+    LaunchedEffect(settings.localServer) { library.checkDownloadServer() }
+
     // Work.key だけ分かっている作品は、作品情報が届いてから開く。届くまでの連打で同じ作品を積まない（失敗はスナックバー）
     var opening by remember { mutableStateOf<Job?>(null) }
     fun selectTab(index: Int) {

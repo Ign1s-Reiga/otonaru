@@ -27,6 +27,9 @@ class DownloadToLocalServerTest {
     private var config = """{"config":{"rootFolders":[{"name":"remote","type":"openlist"},{"name":"VoiceWork","path":"/usr/src/app/VoiceWork"}],"auth":false}}"""
     private var configStatus = HttpStatusCode.OK
     private var sync = HttpStatusCode.OK to """{"success":true}"""
+    private var task = HttpStatusCode.OK to """{"success":true,"info":[]}"""
+    private var taskRequests = 0
+    private var onTask = {}
     private var sent: String? = null
     private val serverTokens = mutableListOf<String?>()
     private val dir = Path(SystemTemporaryDirectory, "otonaru-test-${Random.nextLong().toULong()}").toString()
@@ -37,6 +40,11 @@ class DownloadToLocalServerTest {
             if (req.url.host == "nas.local") serverTokens += req.headers[HttpHeaders.Authorization]
             when ("${req.url.host}${req.url.encodedPath}") {
                 "nas.local/kikoeru/api/config/admin" -> respond(config, configStatus, json)
+                "nas.local/kikoeru/api/syncer/task" -> {
+                    taskRequests++
+                    onTask()
+                    respond(task.second, task.first, json)
+                }
                 "nas.local/kikoeru/api/syncer" -> {
                     sent = (req.body as TextContent).text
                     respond(sync.second, sync.first, json)
@@ -72,8 +80,39 @@ class DownloadToLocalServerTest {
     }
 
     @Test
+    fun offersTheServerOnlyWhenItsSyncApiAnswers() = runTest {
+        for (answer in listOf(
+            HttpStatusCode.NotFound to "Cannot GET /api/syncer/task", // 本家の Kikoeru
+            HttpStatusCode.Unauthorized to "{}",
+            HttpStatusCode.OK to "<html>",
+            HttpStatusCode.OK to "{}",
+        )) {
+            task = answer
+            library.checkDownloadServer()
+            assertNull(library.downloadServer.value, answer.second)
+        }
+
+        task = HttpStatusCode.OK to """{"success":true,"info":[]}"""
+        taskRequests = 0
+        library.checkDownloadServer()
+        library.checkDownloadServer()
+        assertEquals("http://nas.local/kikoeru", library.downloadServer.value)
+        assertEquals(1, taskRequests)
+    }
+
+    @Test
+    fun ignoresTheAnswerOfAServerThatIsNoLongerSet() = runTest {
+        onTask = { library.setLocalServer("http://pc.local") }
+        library.checkDownloadServer()
+        assertNull(library.downloadServer.value)
+    }
+
+    @Test
     fun saysNoWhenTheServerCannotDoIt() = runTest {
         sync = HttpStatusCode.NotFound to "Cannot POST /api/syncer" // 本家の Kikoeru
+        assertFalse(library.downloadToLocalServer(work))
+
+        sync = HttpStatusCode.OK to "{}" // 何にでも 200 を返すサーバー
         assertFalse(library.downloadToLocalServer(work))
 
         sent = null
