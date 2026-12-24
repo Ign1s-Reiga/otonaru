@@ -118,11 +118,18 @@ internal suspend fun AsmrApi.downloadOnServer(code: String, host: String, tree: 
     }
 }
 
-/** サーバーに渡す分だけのツリー。サーバーは名前をそのままパスにつなぐので、フォルダーの外を指せないようにする。 */
-internal fun List<TrackNode>.forServer(): List<TrackNode> = mapNotNull { node ->
-    val title = safeName(node.title)
-    if (node.type == "folder") TrackNode("folder", title, children = node.children.forServer())
-    else node.mediaDownloadUrl?.let(::https)?.let { TrackNode(node.type, title, mediaDownloadUrl = it) }
+/**
+ * サーバーに渡す分だけのツリー。サーバーは名前をそのままパスにつなぐので、フォルダーの外を指せないようにする。
+ * 同じパスの 2 つ目は「もうある」と飛ばされるので、同じフォルダーの中で名前が重なったら _ を足して分ける（Windows に合わせ、大文字と小文字は区別しない）。
+ */
+internal fun List<TrackNode>.forServer(): List<TrackNode> {
+    val used = mutableSetOf<String>()
+    return mapNotNull { node ->
+        var title = safeName(node.title)
+        while (!used.add(title.lowercase())) title = "_$title"
+        if (node.type == "folder") TrackNode("folder", title, children = node.children.forServer())
+        else node.mediaDownloadUrl?.let(::https)?.let { TrackNode(node.type, title, mediaDownloadUrl = it) }
+    }
 }
 
 @Serializable
