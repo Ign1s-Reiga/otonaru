@@ -17,8 +17,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
-          java-version: 21
+          distribution: corretto
+          java-version: 25
       - uses: gradle/actions/setup-gradle@v6
       - name: Decode signing key
         shell: bash
@@ -50,8 +50,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
-          java-version: 21
+          distribution: corretto
+          java-version: 25
       - uses: gradle/actions/setup-gradle@v6
       # Windows / macOS は libvlc を同梱して VLC のインストールを不要にする（Linux は何もしない）
       - shell: bash
@@ -73,8 +73,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
-          java-version: 21
+          distribution: corretto
+          java-version: 25
       - uses: gradle/actions/setup-gradle@v6
       - run: brew install xcodegen
       - run: ./iosApp/generate.sh
