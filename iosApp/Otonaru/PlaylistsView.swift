@@ -28,12 +28,12 @@ struct PlaylistsView: View {
                                 ForEach(playlists) { playlist in
                                     NavigationLink(value: playlist) { PlaylistCard(playlist: playlist, reloads: reloads) }
                                         .buttonStyle(.plain)
-                                        .task { if playlist == playlists.last { await loadMore() } }
                                 }
                             }
                             .padding()
-                            if loadMoreFailed { retryMore.padding(.bottom) }
+                            footer.padding(.bottom)
                         }
+                        .onReachEnd(perform: loadMoreAtEnd)
                     } else {
                         List {
                             ForEach(playlists) { playlist in
@@ -49,10 +49,10 @@ struct PlaylistsView: View {
                                         Image(systemName: playlist.symbol).foregroundStyle(Palette.primary)
                                     }
                                 }
-                                .task { if playlist == playlists.last { await loadMore() } }
                             }
-                            if loadMoreFailed { retryMore }
+                            footer
                         }
+                        .onReachEnd(perform: loadMoreAtEnd)
                     }
                 }
                 .overlay {
@@ -106,10 +106,21 @@ struct PlaylistsView: View {
         .onChange(of: app.playlistEdits) { Task { await load() } }
     }
 
-    /// 次のページで失敗したときのやり直し。最後の 1 件はもう出ているので、スクロールしても読み直さない
-    private var retryMore: some View {
-        Button(app.strings.retry) { Task { await loadMore() } }
-            .frame(maxWidth: .infinity)
+    /// 一覧の末尾。続きがある間は丸を出し、次のページで失敗したらやり直しに替える
+    @ViewBuilder private var footer: some View {
+        if loadMoreFailed {
+            Button(app.strings.retry) { Task { await loadMore() } }
+                .frame(maxWidth: .infinity)
+        } else if pagination?.hasNext == true {
+            // List は使い回した行の丸を止めたままにするので、ページごとに作り直す
+            ProgressView().id(playlists?.count)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// 失敗した後は、底に着くたびに要求を繰り返さず、やり直しが押されるのを待つ
+    private func loadMoreAtEnd() async {
+        if !loadMoreFailed { await loadMore() }
     }
 
     private func load(refresh: Bool = false) async {
@@ -128,16 +139,16 @@ struct PlaylistsView: View {
         }
     }
 
-    /// 1 ページは 96 件までなので、最後の 1 件が出たら次のページを足す（失敗はバナーで知らせ、末尾にやり直しを出す）
+    /// 1 ページは 96 件までなので、底に着いたら次のページを足す（失敗はバナーで知らせ、末尾にやり直しを出す）
     private func loadMore() async {
         guard let pagination, pagination.hasNext, !isLoadingMore else { return }
         isLoadingMore = true
+        loadMoreFailed = false
         defer { isLoadingMore = false }
         guard let result = try? await app.library.playlists(page: pagination.currentPage + 1) else {
             loadMoreFailed = true
             return
         }
-        loadMoreFailed = false
         let known = Set((playlists ?? []).map(\.id))
         playlists = (playlists ?? []) + result.playlists.filter { !known.contains($0.id) }
         self.pagination = result.pagination
@@ -149,6 +160,19 @@ struct PlaylistsView: View {
             await load()
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+}
+
+extension View {
+    /// 底の近く（カード 1 段ほど手前）までスクロールしたら [action] を呼ぶ。行が増えて底が遠のくまでは繰り返さない。
+    /// 最後の行の .task は現れたときの 1 回きりで、逃すと次のページを読めないまま止まるので、スクロールの位置で決める
+    func onReachEnd(perform action: @escaping () async -> Void) -> some View {
+        onScrollGeometryChange(for: CGFloat?.self) { scroll in
+            let height = scroll.contentSize.height
+            return height > 0 && scroll.visibleRect.maxY > height - 200 ? height : nil
+        } action: { _, end in
+            if end != nil { Task { await action() } }
         }
     }
 }
