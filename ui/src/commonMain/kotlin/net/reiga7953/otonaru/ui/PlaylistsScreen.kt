@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -66,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,10 +75,10 @@ import net.reiga7953.otonaru.shared.Library
 import net.reiga7953.otonaru.shared.Playlist
 import net.reiga7953.otonaru.shared.Work
 
-/** asmr.one アカウントのプレイリスト一覧。未ログインならログインを促す。 */
+/** asmr.one アカウントのプレイリスト一覧。未ログインならログインを促す。[page] から見せ、ページが変わったら [onPage] で知らせる。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlaylistsScreen(library: Library, onOpen: (Playlist) -> Unit, modifier: Modifier = Modifier) {
+fun PlaylistsScreen(library: Library, page: Int, onPage: (Int) -> Unit, onOpen: (Playlist) -> Unit, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val settings by library.settings.collectAsState()
     if (settings.userName == null) {
@@ -87,38 +87,29 @@ fun PlaylistsScreen(library: Library, onOpen: (Playlist) -> Unit, modifier: Modi
     }
 
     val scope = rememberCoroutineScope()
-    val model = remember(settings.userName) { PlaylistsModel(library, scope).also { it.load(1) } }
+    val model = remember(settings.userName) { PlaylistsModel(library, scope, onPage).also { it.load(page) } }
     var showCreate by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
-    // ページを切り替えたら先頭から見せる（スマホは足していくだけなので動かさない）
+    // ページを切り替えたら先頭から見せる
     LaunchedEffect(model.pagination.currentPage) {
-        if (pagedLists) {
-            listState.scrollToItem(0)
-            gridState.scrollToItem(0)
-        }
+        listState.scrollToItem(0)
+        gridState.scrollToItem(0)
     }
 
     PullToRefreshBox(isRefreshing = model.refreshing, onRefresh = model::refresh, modifier = modifier.fillMaxSize()) {
         val list = model.playlists
         val failure = model.error
-        // スマホは最後の 1 件が出たら次のページを足す
-        @Composable
-        fun LoadMoreAt(index: Int) {
-            if (!pagedLists && index == list.orEmpty().lastIndex) {
-                LaunchedEffect(list?.size) { model.loadMore() }
-            }
-        }
         when {
             failure != null && list == null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(failure, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { model.load(1) }) { Text(s.retry) }
+                TextButton(onClick = { model.load(page) }) { Text(s.retry) }
             }
             list == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             list.isEmpty() -> Message(s.noPlaylists, "", Modifier)
             else -> Column {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (pagedLists) PageSwitcher(model)
+                    PageSwitcher(model)
                     Spacer(Modifier.weight(1f))
                     LayoutToggle(cards = settings.playlistCards, onChange = library::setPlaylistCards)
                 }
@@ -132,9 +123,7 @@ fun PlaylistsScreen(library: Library, onOpen: (Playlist) -> Unit, modifier: Modi
                     ) {
                         items(list.size, key = { list[it].id }) {
                             PlaylistCard(library, list[it], model.reloads, onClick = { onOpen(list[it]) })
-                            LoadMoreAt(it)
                         }
-                        if (model.moreFailed) item(span = { GridItemSpan(maxLineSpan) }) { RetryMore(model) }
                     }
                 } else {
                     LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
@@ -146,9 +135,7 @@ fun PlaylistsScreen(library: Library, onOpen: (Playlist) -> Unit, modifier: Modi
                                 leadingContent = { Icon(playlist.icon(), contentDescription = null) },
                                 modifier = Modifier.clickable { onOpen(playlist) },
                             )
-                            LoadMoreAt(it)
                         }
-                        if (model.moreFailed) item { RetryMore(model) }
                     }
                 }
             }
@@ -173,10 +160,10 @@ fun PlaylistsScreen(library: Library, onOpen: (Playlist) -> Unit, modifier: Modi
 }
 
 /**
- * プレイリスト一覧の読み込み。スマホは下まで来たら次のページを足し、デスクトップはページを切り替える。
+ * プレイリスト一覧の読み込み。1 ページずつ見せ、ページ送りで切り替える。
  * 読み込み中の要求は無視する（引っ張って更新・ページ送りが重なっても 1 本ずつ）。
  */
-private class PlaylistsModel(private val library: Library, private val scope: CoroutineScope) {
+private class PlaylistsModel(private val library: Library, private val scope: CoroutineScope, private val onPage: (Int) -> Unit) {
     var playlists by mutableStateOf<List<Playlist>?>(null)
         private set
     var pagination by mutableStateOf(Pagination())
@@ -185,26 +172,25 @@ private class PlaylistsModel(private val library: Library, private val scope: Co
         private set
     var refreshing by mutableStateOf(false)
         private set
-
-    /** 次のページの読み込みに失敗した。最後の 1 件はもう出ているので、スクロールしても読み直さない（末尾にやり直しを出す）。 */
-    var moreFailed by mutableStateOf(false)
+    var loading by mutableStateOf(false)
         private set
 
     /** 引っ張って更新した回数。そのとき Library が覚えたカバーを捨てるので、画面に残っているカードもこれで取り直す。 */
     var reloads by mutableStateOf(0)
         private set
-    private var loading = false
 
-    fun load(page: Int, append: Boolean = false) {
-        if (loading || (append && !pagination.hasNext)) return
+    fun load(page: Int) {
+        if (loading) return
         loading = true
         scope.launch {
             try {
-                val result = library.playlists(page)
-                playlists = if (append) (playlists.orEmpty() + result.playlists).distinctBy { it.id } else result.playlists
+                var result = library.playlists(page)
+                // 最後のページの中身が消えて無くなっていたら、先頭のページに戻る
+                if (result.playlists.isEmpty() && page > 1) result = library.playlists(1)
+                playlists = result.playlists
                 pagination = result.pagination
+                onPage(result.pagination.currentPage)
                 error = null
-                moreFailed = false
                 if (refreshing) {
                     library.forgetPlaylistCovers()
                     reloads++
@@ -213,15 +199,12 @@ private class PlaylistsModel(private val library: Library, private val scope: Co
                 throw e
             } catch (e: Exception) {
                 error = e.message ?: e.toString()
-                if (append) moreFailed = true
             } finally {
                 loading = false
                 refreshing = false
             }
         }
     }
-
-    fun loadMore() = load(pagination.currentPage + 1, append = true)
 
     fun refresh() {
         if (loading) return
@@ -230,23 +213,19 @@ private class PlaylistsModel(private val library: Library, private val scope: Co
     }
 }
 
-/** スマホで次のページの読み込みに失敗したとき、一覧の末尾に出すやり直し。 */
-@Composable
-private fun RetryMore(model: PlaylistsModel) = Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-    TextButton(onClick = model::loadMore) { Text(LocalStrings.current.retry) }
-}
-
-/** デスクトップのページ送り。 */
+/** ページ送り。読み込んでいる間は押せず、番号の代わりに丸を出す。 */
 @Composable
 private fun PageSwitcher(model: PlaylistsModel) {
     val s = LocalStrings.current
     val page = model.pagination.currentPage
-    val pages = if (model.pagination.pageSize > 0) (model.pagination.totalCount + model.pagination.pageSize - 1) / model.pagination.pageSize else 1
-    IconButton(onClick = { model.load(page - 1) }, enabled = page > 1) {
+    IconButton(onClick = { model.load(page - 1) }, enabled = !model.loading && page > 1) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = s.previousPage)
     }
-    Text("$page / ${pages.coerceAtLeast(1)}", style = MaterialTheme.typography.bodyMedium)
-    IconButton(onClick = { model.load(page + 1) }, enabled = model.pagination.hasNext) {
+    Box(contentAlignment = Alignment.Center) {
+        Text("$page / ${model.pagination.pageCount}", Modifier.alpha(if (model.loading) 0f else 1f), style = MaterialTheme.typography.bodyMedium)
+        if (model.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+    }
+    IconButton(onClick = { model.load(page + 1) }, enabled = !model.loading && model.pagination.hasNext) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = s.nextPage)
     }
 }
