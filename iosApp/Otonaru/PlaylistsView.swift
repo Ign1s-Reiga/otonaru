@@ -6,8 +6,9 @@ struct PlaylistsView: View {
     @Environment(AppModel.self) private var app
     @State private var playlists: [Playlist]?
     @State private var pagination: Pagination?
-    @State private var isLoadingMore = false
-    @State private var loadMoreFailed = false
+    @State private var isLoading = false
+    /// 始めた読み込みの数。重なったら、後から始めたほうの結果だけを使う
+    @State private var loads = 0
     @State private var error: String?
     @State private var showsCreate = false
     @State private var newName = ""
@@ -31,9 +32,7 @@ struct PlaylistsView: View {
                                 }
                             }
                             .padding()
-                            footer.padding(.bottom)
                         }
-                        .onReachEnd(perform: loadMoreAtEnd)
                     } else {
                         List {
                             ForEach(playlists) { playlist in
@@ -50,11 +49,11 @@ struct PlaylistsView: View {
                                     }
                                 }
                             }
-                            footer
                         }
-                        .onReachEnd(perform: loadMoreAtEnd)
                     }
                 }
+                .id(pagination?.currentPage) // ページを切り替えたら先頭から見せる
+                .safeAreaInset(edge: .top) { pager }
                 .overlay {
                     if playlists.isEmpty { ContentUnavailableView(s.noPlaylists, systemImage: "music.note.list") }
                 }
@@ -103,29 +102,43 @@ struct PlaylistsView: View {
             // 失敗したときは覚えず、次に開いたときにもう一度読み込む
             if error == nil { loadedFor = user }
         }
-        .onChange(of: app.playlistEdits) { Task { await load() } }
+        .onChange(of: app.playlistEdits) { Task { await load(page: pagination?.currentPage ?? 1) } }
     }
 
-    /// 一覧の末尾。続きがある間は丸を出し、次のページで失敗したらやり直しに替える
-    @ViewBuilder private var footer: some View {
-        if loadMoreFailed {
-            Button(app.strings.retry) { Task { await loadMore() } }
-                .frame(maxWidth: .infinity)
-        } else if pagination?.hasNext == true {
-            // List は使い回した行の丸を止めたままにするので、ページごとに作り直す
-            ProgressView().id(playlists?.count)
-                .frame(maxWidth: .infinity)
+    /// ページ送り。読み込んでいる間は押せず、番号の代わりに丸を出す。1 ページに収まるときは出さない
+    @ViewBuilder private var pager: some View {
+        if let pagination, pagination.pageCount > 1 {
+            let page = pagination.currentPage
+            HStack(spacing: 12) {
+                Button(app.strings.previousPage, systemImage: "chevron.left") { Task { await load(page: page - 1) } }
+                    .disabled(isLoading || page <= 1)
+                Text(verbatim: "\(page) / \(pagination.pageCount)")
+                    .font(.subheadline.monospacedDigit())
+                    .opacity(isLoading ? 0 : 1)
+                    .overlay { if isLoading { ProgressView() } }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .glassEffect(.regular, in: .capsule)
+                Button(app.strings.nextPage, systemImage: "chevron.right") { Task { await load(page: page + 1) } }
+                    .disabled(isLoading || !pagination.hasNext)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.glass)
+            .padding(.bottom, 8)
         }
     }
 
-    /// 失敗した後は、底に着くたびに要求を繰り返さず、やり直しが押されるのを待つ
-    private func loadMoreAtEnd() async {
-        if !loadMoreFailed { await loadMore() }
-    }
-
-    private func load(refresh: Bool = false) async {
+    /// 失敗はバナーで知らせ、出しているページはそのまま残す（Library.failures）
+    private func load(page: Int32 = 1, refresh: Bool = false) async {
+        loads += 1
+        let current = loads
+        isLoading = true
+        defer { if current == loads { isLoading = false } }
         do {
-            let result = try await app.library.playlists(page: 1)
+            var result = try await app.library.playlists(page: page)
+            // 最後のページの中身が消えて無くなっていたら、先頭のページに戻る
+            if result.playlists.isEmpty, page > 1 { result = try await app.library.playlists(page: 1) }
+            guard current == loads else { return }
             playlists = result.playlists
             pagination = result.pagination
             error = nil
@@ -133,25 +146,9 @@ struct PlaylistsView: View {
                 app.library.forgetPlaylistCovers()
                 reloads += 1
             }
-            loadMoreFailed = false // 1 ページ目からやり直したので、前の次ページの失敗は消す（1 ページに収まると loadMore が呼ばれず残り続ける）
         } catch {
-            self.error = error.localizedDescription
+            if current == loads { self.error = error.localizedDescription }
         }
-    }
-
-    /// 1 ページは 96 件までなので、底に着いたら次のページを足す（失敗はバナーで知らせ、末尾にやり直しを出す）
-    private func loadMore() async {
-        guard let pagination, pagination.hasNext, !isLoadingMore else { return }
-        isLoadingMore = true
-        loadMoreFailed = false
-        defer { isLoadingMore = false }
-        guard let result = try? await app.library.playlists(page: pagination.currentPage + 1) else {
-            loadMoreFailed = true
-            return
-        }
-        let known = Set((playlists ?? []).map(\.id))
-        playlists = (playlists ?? []) + result.playlists.filter { !known.contains($0.id) }
-        self.pagination = result.pagination
     }
 
     private func create() async {
@@ -160,19 +157,6 @@ struct PlaylistsView: View {
             await load()
         } catch {
             self.error = error.localizedDescription
-        }
-    }
-}
-
-extension View {
-    /// 底の近く（カード 1 段ほど手前）までスクロールしたら [action] を呼ぶ。行が増えて底が遠のくまでは繰り返さない。
-    /// 最後の行の .task は現れたときの 1 回きりで、逃すと次のページを読めないまま止まるので、スクロールの位置で決める
-    func onReachEnd(perform action: @escaping () async -> Void) -> some View {
-        onScrollGeometryChange(for: CGFloat?.self) { scroll in
-            let height = scroll.contentSize.height
-            return height > 0 && scroll.visibleRect.maxY > height - 200 ? height : nil
-        } action: { _, end in
-            if end != nil { Task { await action() } }
         }
     }
 }

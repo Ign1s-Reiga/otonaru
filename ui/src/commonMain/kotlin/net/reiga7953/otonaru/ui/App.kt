@@ -83,6 +83,8 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
     val local = remember(settings.localServer) { BrowseModel(scope, autoLoad = false) { page, _, _ -> library.localWorks(page) } }
     var showLocal by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // プレイリストを開いて戻っても、同じページを見せる
+    var playlistsPage by rememberSaveable(settings.userName) { mutableIntStateOf(1) }
     val stack = remember { mutableStateListOf<Route>() }
     var showPlayer by rememberSaveable { mutableStateOf(false) }
     val state by player.state.collectAsState()
@@ -255,7 +257,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
             null -> when (tab) {
                 0 -> BrowseScreen(browse, actions, modifier)
                 1 -> SearchScreen(search, actions, modifier)
-                2 -> PlaylistsScreen(library, onOpen = ::openPlaylist, modifier)
+                2 -> PlaylistsScreen(library, playlistsPage, onPage = { playlistsPage = it }, onOpen = ::openPlaylist, modifier)
                 3 -> HistoryScreen(actions, modifier)
                 4 -> DownloadsScreen(actions, local, showLocal, onShowLocal = { showLocal = it }, modifier)
                 else -> SettingsScreen(library, modifier)

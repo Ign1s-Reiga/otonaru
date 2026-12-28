@@ -9,6 +9,7 @@ data class WorksPage(val works: List<Work>, val pagination: Pagination = Paginat
 @Serializable
 data class Pagination(val currentPage: Int = 1, val pageSize: Int = 0, val totalCount: Int = 0) {
     val hasNext: Boolean get() = currentPage * pageSize < totalCount
+    val pageCount: Int get() = if (pageSize > 0) ((totalCount + pageSize - 1) / pageSize).coerceAtLeast(1) else 1
 }
 
 @Serializable

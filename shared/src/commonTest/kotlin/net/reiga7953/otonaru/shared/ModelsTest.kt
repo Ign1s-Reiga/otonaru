@@ -5,6 +5,12 @@ import kotlin.test.assertEquals
 
 class ModelsTest {
     @Test
+    fun countsPagesIncludingAPartlyFilledLastOne() {
+        assertEquals(listOf(1, 1, 1, 2, 4), listOf(0, 1, 96, 97, 365).map { Pagination(1, 96, it).pageCount })
+        assertEquals(1, Pagination().pageCount) // ページ送りの項目が無い返事
+    }
+
+    @Test
     fun flattensAudioFilesWithFolderPath() {
         val json = """
             [
