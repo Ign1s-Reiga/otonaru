@@ -117,7 +117,7 @@ class AsmrApi(
     // --- プレイリスト（要ログイン）。エンドポイントはサイトの Web 版と同じ ---
 
     suspend fun playlists(page: Int): PlaylistsPage =
-        client.get(url("get-playlists", "page" to page, "pageSize" to PAGE_SIZE, "filterBy" to "all")) { auth() }.body()
+        client.get(url("get-playlists", "page" to page, "pageSize" to PAGE_SIZE, "filterBy" to "all")) { auth() }.body<PlaylistsPage>().at(page)
 
     /** 作品情報。自分の評価・感想・視聴進捗は入らない（[userWork]）。 */
     suspend fun work(id: Int): Work =
@@ -136,7 +136,7 @@ class AsmrApi(
             parameters.append("page", page.toString())
             parameters.append("filter", progress)
             worksPageSize?.let { parameters.append("pageSize", it.toString()) }
-        }.buildString()) { auth() }.body()
+        }.buildString()) { auth() }.body<WorksPage>().at(page)
 
     /** サイトと同じく、評価・感想・進捗をまとめて送る（PUT /api/review）。 */
     suspend fun putReview(workId: Int, rating: Int?, reviewText: String?, progress: String?) {
@@ -150,22 +150,26 @@ class AsmrApi(
     /** 追加が新しい順。[keyword] があれば、サイトと同じ検索構文でプレイリストの中から探す。 */
     suspend fun playlistWorks(id: String, page: Int, pageSize: Int = PAGE_SIZE, keyword: String? = null): WorksPage =
         if (keyword.isNullOrBlank()) {
-            client.get(url("get-playlist-works", "id" to id, "page" to page, "pageSize" to pageSize)) { auth() }.body()
+            client.get(url("get-playlist-works", "id" to id, "page" to page, "pageSize" to pageSize)) { auth() }.body<WorksPage>().at(page)
         } else {
             client.post(url("get-playlist-works-by-keyword")) {
                 auth()
                 contentType(ContentType.Application.Json)
                 setBody(PlaylistSearchRequest(id, keyword.trim(), page, pageSize))
-            }.body()
+            }.body<WorksPage>().at(page)
         }
+
+    // ログインが要る一覧の返事には currentPage があるとは限らない。無いと 1 ページ目とみなして 2 ページ目を読み続けるので、頼んだページを入れる
+    private fun PlaylistsPage.at(page: Int) = copy(pagination = pagination.copy(currentPage = page))
+    private fun WorksPage.at(page: Int) = copy(pagination = pagination.copy(currentPage = page))
 
     /** 自分のプレイリストを、[workId] が入っているか（exist）付きで返す。追加先を選ぶ画面用なので、1 ページに収まらなくても全部読む。 */
     suspend fun playlistsContaining(workId: Int): List<Playlist> = buildList {
         var page = 1
         do {
-            val result: PlaylistsPage = client.get(
-                url("get-work-exist-status-in-my-playlists", "workID" to workId, "page" to page++, "pageSize" to PAGE_SIZE, "version" to 2),
-            ) { auth() }.body()
+            val result = client.get(
+                url("get-work-exist-status-in-my-playlists", "workID" to workId, "page" to page, "pageSize" to PAGE_SIZE, "version" to 2),
+            ) { auth() }.body<PlaylistsPage>().at(page++)
             addAll(result.playlists)
         } while (result.pagination.hasNext && result.playlists.isNotEmpty())
     }
@@ -174,9 +178,9 @@ class AsmrApi(
     suspend fun ownedPlaylists(): List<Playlist> = buildList {
         var page = 1
         do {
-            val result: PlaylistsPage = client.get(
-                url("get-playlists", "page" to page++, "pageSize" to PAGE_SIZE, "filterBy" to "owned"),
-            ) { auth() }.body()
+            val result = client.get(
+                url("get-playlists", "page" to page, "pageSize" to PAGE_SIZE, "filterBy" to "owned"),
+            ) { auth() }.body<PlaylistsPage>().at(page++)
             addAll(result.playlists)
         } while (result.pagination.hasNext && result.playlists.isNotEmpty())
     }
