@@ -22,7 +22,7 @@ class PageSizeTest {
         Library(dir, dir, AsmrApi(
             client = HttpClient(MockEngine { req ->
                 pageSizes += req.url.parameters["pageSize"]
-                respond("""{"works":[],"pagination":{"currentPage":1,"pageSize":1,"totalCount":0}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                respond("""{"works":[],"playlists":[],"pagination":{"page":1,"pageSize":96,"totalCount":200}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             }) {
                 expectSuccess = true
                 install(ContentNegotiation) { json(AsmrJson) }
@@ -38,5 +38,21 @@ class PageSizeTest {
         library.playlistWorks(Playlist(id = "p", name = "n"), 1, null)
 
         assertEquals<List<String?>>(listOf("96", "96", "96", "96"), pageSizes)
+    }
+
+    /** 返事に currentPage が無くても、次に読むページは進む（1 ページ目とみなすと、2 ページ目を読み続ける） */
+    @Test
+    fun pagesAreCountedByWhatWasAskedFor() = runTest {
+        val playlist = Playlist(id = "p", name = "n")
+        val pages = listOf(2, 3).flatMap { page ->
+            listOf(
+                library.playlists(page).pagination,
+                library.playlistWorks(playlist, page, null).pagination,
+                library.playlistWorks(playlist, page, "耳かき").pagination,
+                library.progressWorks(ListenProgress.LISTENING, page).pagination,
+            )
+        }
+
+        assertEquals(List(4) { 2 to true } + List(4) { 3 to false }, pages.map { it.currentPage to it.hasNext })
     }
 }
