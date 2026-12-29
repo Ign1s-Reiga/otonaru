@@ -27,8 +27,9 @@ struct NamesView: View {
     var body: some View {
         let s = app.strings
         List(names ?? [], id: \.text) { name in
-            NavigationLink(value: SearchQuery(title: title(name), keyword: name.text)) { Text(name.label) }
-                .badge(s.worksCount(name.count))
+            NavigationLink(value: SearchQuery(title: title(name), keyword: name.text)) {
+                LabeledContent(name.label, value: s.worksCount(name.count))
+            }
         }
         .overlay {
             if let names {

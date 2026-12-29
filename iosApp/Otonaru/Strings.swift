@@ -5,7 +5,7 @@ import Shared
 struct Strings {
     let home, downloads, settings, search: String
     let searchPrompt, sort: String
-    let browse, circles, tags, randomPlay, filterNames, noWorks: String
+    let circles, tags, randomPlay, filterNames, noWorks: String
     let newest, popular, topRated: String
     let loadFailed, retry: String
     let noDownloads, noDownloadsHint: String
@@ -58,7 +58,7 @@ struct Strings {
     static let ja = Strings(
         home: "ホーム", downloads: "ダウンロード", settings: "設定", search: "検索",
         searchPrompt: "タイトル・サークル・声優・タグ", sort: "並び順",
-        browse: "探す", circles: "サークル", tags: "タグ", randomPlay: "ランダム再生", filterNames: "名前で絞り込む", noWorks: "作品が見つかりません",
+        circles: "サークル", tags: "タグ", randomPlay: "ランダム再生", filterNames: "名前で絞り込む", noWorks: "作品が見つかりません",
         newest: "新着", popular: "人気", topRated: "高評価",
         loadFailed: "読み込めませんでした", retry: "再試行",
         noDownloads: "ダウンロードした作品はありません", noDownloadsHint: "作品ページのダウンロードボタンから保存できます",
@@ -117,7 +117,7 @@ struct Strings {
     static let en = Strings(
         home: "Home", downloads: "Downloads", settings: "Settings", search: "Search",
         searchPrompt: "Title, circle, voice actor, tag", sort: "Sort",
-        browse: "Browse", circles: "Circles", tags: "Tags", randomPlay: "Random play", filterNames: "Filter by name", noWorks: "No works found",
+        circles: "Circles", tags: "Tags", randomPlay: "Random play", filterNames: "Filter by name", noWorks: "No works found",
         newest: "Newest", popular: "Popular", topRated: "Top rated",
         loadFailed: "Couldn't load", retry: "Retry",
         noDownloads: "No downloaded works", noDownloadsHint: "Use the download button on a work page to save it",
@@ -176,7 +176,7 @@ struct Strings {
     static let zh = Strings(
         home: "首页", downloads: "下载", settings: "设置", search: "搜索",
         searchPrompt: "标题、社团、声优、标签", sort: "排序",
-        browse: "发现", circles: "社团", tags: "标签", randomPlay: "随心听", filterNames: "按名称筛选", noWorks: "没有找到作品",
+        circles: "社团", tags: "标签", randomPlay: "随心听", filterNames: "按名称筛选", noWorks: "没有找到作品",
         newest: "最新", popular: "热门", topRated: "高评分",
         loadFailed: "加载失败", retry: "重试",
         noDownloads: "没有已下载的作品", noDownloadsHint: "可在作品页面点击下载按钮保存",

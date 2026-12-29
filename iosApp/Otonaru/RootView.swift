@@ -52,28 +52,38 @@ struct RootView: View {
                     tabContent(.section(section)) { section.content }
                 }
             }
-            // サイトのサイドバーにある項目。上部タブバーには出さず、サイドバーを出したときだけ見せる。
-            // iPhone にはサイドバーが無いので、検索タブから開く（iPad でも、サイドバーを閉じている間はそちらから）
-            if !isPhone {
-                TabSection(app.strings.browse) {
-                    ForEach(SuggestionKind.all, id: \.self) { kind in
-                        Tab(app.strings.label(kind), systemImage: kind.symbol, value: TabKey.names(kind)) {
-                            tabContent(.names(kind)) { NamesView(kind: kind) }
-                        }
-                        .tabPlacement(.sidebarOnly)
-                    }
-                }
-                .sectionActions {
-                    Button(app.strings.randomPlay, systemImage: "shuffle", action: playRandom)
-                        .disabled(app.isPickingRandom)
-                }
-                .tabPlacement(.sidebarOnly)
-            }
             Tab(value: TabKey.search, role: .search) {
                 tabContent(.search) { SearchView() }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // サイトのサイドバーにある項目。タブにすると、sidebarOnly でも開いている間は上部タブバーに出るので、ボタンにする。
+        // iPhone にはサイドバーが無いので、検索タブから開く（iPad でも、サイドバーを閉じている間はそちらから）
+        .tabViewSidebarFooter {
+            VStack(spacing: 0) {
+                ForEach(SuggestionKind.all, id: \.self) { kind in
+                    sidebarButton(app.strings.label(kind), kind.symbol) { paths[tab, default: NavigationPath()].append(kind) }
+                }
+                sidebarButton(app.strings.randomPlay, "shuffle") {
+                    app.playRandom(on: player) { paths[tab, default: NavigationPath()].append($0) }
+                }
+                .disabled(app.isPickingRandom)
+            }
+        }
+    }
+
+    /// タブを選んだときと同じく、押したらサイドバーを閉じる
+    private func sidebarButton(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button {
+            SidebarOverlap.tabs?.sidebar.isHidden = true
+            action()
+        } label: {
+            Label(title, systemImage: symbol)
+                .labelReservedIconWidth(32)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     /// 各タブの中身。上部タブバーの iPad では、ミニプレーヤーを画面下にガラスのカプセルで浮かせ、その分をここで空ける
@@ -112,10 +122,6 @@ struct RootView: View {
             paths[tab, default: NavigationPath()].append(work)
         }
     }
-
-    private func playRandom() {
-        app.playRandom(on: player) { paths[tab, default: NavigationPath()].append($0) }
-    }
 }
 
 /// 今のタブの画面に積む。ボタンの中から画面を開くときに使う（List の行では NavigationLink が行全体のリンクになるため）
@@ -131,7 +137,6 @@ extension EnvironmentValues {
 
 private enum TabKey: Hashable {
     case section(Section)
-    case names(SuggestionKind)
     case search
 }
 
@@ -172,6 +177,9 @@ private enum Section: CaseIterable, Hashable {
 /// SwiftUI の TabView にはサイドバーをコンテンツに重ねる指定が無いので、裏にある UITabBarController に直接指定する。
 /// 見つからなければ何もしない（その場合は OS 標準どおり、サイドバーの分だけコンテンツが右にずれる）。
 private struct SidebarOverlap: UIViewControllerRepresentable {
+    /// SwiftUI からはサイドバーを閉じられないので、見つけたものを取っておく（ウィンドウは 1 つだけ）
+    static weak var tabs: UITabBarController?
+
     func makeUIViewController(context: Context) -> Probe { Probe() }
     func updateUIViewController(_ controller: Probe, context: Context) {}
 
@@ -184,6 +192,7 @@ private struct SidebarOverlap: UIViewControllerRepresentable {
         override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
             tabBarController?.sidebar.preferredLayout = .overlap
+            SidebarOverlap.tabs = tabBarController
         }
     }
 }
