@@ -68,6 +68,7 @@ private sealed interface Route {
         var playlist by mutableStateOf(playlist)
     }
     class SearchRoute(val title: String, val model: BrowseModel) : Route
+    class NamesRoute(val model: NamesModel) : Route
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -152,6 +153,10 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
     } catch (_: Exception) {
         emptyList()
     }
+    // 作品ページの再生と同じく、フォルダーしか無ければ作品全体
+    fun playTracks(work: Work, tracks: List<Track>) {
+        if (tracks.isNotEmpty()) player.play(library.queue(work, tracks.folder("").tracks.ifEmpty { tracks }), 0)
+    }
     // 一覧が届く前に別の再生（作品ページの曲も）を押したら、後から押したほうだけを流す
     var starting by remember { mutableStateOf<Job?>(null) }
     val actions = remember(library, player, s) {
@@ -163,11 +168,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
             open = { openWork(it) },
             play = { work ->
                 starting?.cancel()
-                starting = scope.launch {
-                    val tracks = tracksOf(work)
-                    // 作品ページの再生と同じく、フォルダーしか無ければ作品全体
-                    if (tracks.isNotEmpty()) player.play(library.queue(work, tracks.folder("").tracks.ifEmpty { tracks }), 0)
-                }
+                starting = scope.launch { playTracks(work, tracksOf(work)) }
             },
             download = { work ->
                 scope.launch {
@@ -193,6 +194,35 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
         )
     }
 
+    // サイトの Random Play は作品ページを開くだけだが、名前のとおり流し始める
+    var pickingRandom by remember { mutableStateOf(false) }
+    fun playRandom() {
+        opening?.cancel()
+        starting?.cancel()
+        pickingRandom = true
+        val job = scope.launch {
+            try {
+                val work = library.randomWork()
+                if (work == null) {
+                    actions.notify(s.noWorks)
+                } else {
+                    // 先に取っておくと、作品ページは同じ応答を HTTP キャッシュから読む。取れなければページだけ開き、そこで読み直せる
+                    val tracks = tracksOf(work)
+                    openWork(work)
+                    playTracks(work, tracks)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // スナックバーで知らせ済み（Library.failures）
+            }
+        }
+        // 待っている間に別のタブへ移るか、別の再生を始めたら取り消す
+        opening = job
+        starting = job
+        job.invokeOnCompletion { pickingRandom = false }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -202,6 +232,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
                     is Route.WorkRoute -> top.work.sourceId.ifEmpty { top.work.title }
                     is Route.PlaylistRoute -> s.name(top.playlist)
                     is Route.SearchRoute -> top.title
+                    is Route.NamesRoute -> s.label(top.model.kind)
                 }
                 TopAppBar(
                     title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -254,9 +285,17 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
             )
             is Route.PlaylistRoute -> PlaylistScreen(top.model, actions, modifier)
             is Route.SearchRoute -> SearchResultsScreen(top.model, actions, modifier)
+            is Route.NamesRoute -> NamesScreen(library, top.model, onOpen = { openSearch(it.title, it.text) }, modifier)
             null -> when (tab) {
                 0 -> BrowseScreen(browse, actions, modifier)
-                1 -> SearchScreen(search, actions, modifier)
+                1 -> SearchScreen(
+                    search,
+                    actions,
+                    onNames = { stack.add(Route.NamesRoute(NamesModel(it))) },
+                    onRandom = ::playRandom,
+                    pickingRandom,
+                    modifier,
+                )
                 2 -> PlaylistsScreen(library, playlistsPage, onPage = { playlistsPage = it }, onOpen = ::openPlaylist, modifier)
                 3 -> HistoryScreen(actions, modifier)
                 4 -> DownloadsScreen(actions, local, showLocal, onShowLocal = { showLocal = it }, modifier)

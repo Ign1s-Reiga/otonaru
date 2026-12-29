@@ -6,6 +6,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -39,9 +40,11 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,6 +53,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
@@ -67,6 +71,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.reiga7953.otonaru.shared.Order
+import net.reiga7953.otonaru.shared.SuggestionKind
 import net.reiga7953.otonaru.shared.Work
 import net.reiga7953.otonaru.shared.WorksPage
 import coil3.compose.AsyncImage
@@ -130,11 +135,18 @@ class BrowseModel(
         loadMore()
     }
 
-    /** 設定のグローバルフィルターが変わったら一覧を取り直す。 */
+    /** 設定のグローバルフィルターが変わったら一覧を取り直す。まだ検索していない検索タブは、そのまま案内を出しておく。 */
     fun onFilterChanged(filter: String) {
         if (filter == appliedFilter) return
         appliedFilter = filter
-        search()
+        if (started) search()
+    }
+
+    /** 検索をやめて、検索する前の画面に戻す。 */
+    fun clear() {
+        keyword = ""
+        started = false
+        job?.cancel()
     }
 
     fun search(order: Order = this.order) {
@@ -175,9 +187,16 @@ class BrowseModel(
 fun BrowseScreen(model: BrowseModel, actions: WorkActions, modifier: Modifier = Modifier) =
     WorksPane(model, actions, modifier) { OrderChips(model) }
 
-/** 検索タブ：検索欄 + 並び順 + 結果。何か検索するまでは案内だけ出す。 */
+/** 検索タブ：検索欄 + 並び順 + 結果。検索していないとき（欄を空にしたときも）は、サークルなどの一覧とランダム再生への入口を出す。 */
 @Composable
-fun SearchScreen(model: BrowseModel, actions: WorkActions, modifier: Modifier = Modifier) {
+fun SearchScreen(
+    model: BrowseModel,
+    actions: WorkActions,
+    onNames: (SuggestionKind) -> Unit,
+    onRandom: () -> Unit,
+    pickingRandom: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val s = LocalStrings.current
     var fieldFocused by remember { mutableStateOf(false) }
     val suggestions = rememberSuggestions(actions.library, model.keyword, fieldFocused)
@@ -189,25 +208,18 @@ fun SearchScreen(model: BrowseModel, actions: WorkActions, modifier: Modifier = 
     }
     Column(modifier.fillMaxSize()) {
         WorkSearchField(
-            model,
+            model.keyword,
+            onChange = { if (it.isEmpty()) model.clear() else model.keyword = it },
             s.searchPlaceholder,
             onSearch = { search() },
-            onClear = { model.keyword = "" },
+            onClear = model::clear,
             modifier = Modifier.onFocusChanged { fieldFocused = it.isFocused },
         )
         Box(Modifier.weight(1f)) {
             if (model.started) {
                 WorksPane(model, actions) { OrderChips(model) }
             } else {
-                Column(
-                    Modifier.fillMaxSize().padding(32.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(s.searchWorks, style = MaterialTheme.typography.titleMedium)
-                    Text(s.searchHint, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                SearchHome(onNames, onRandom, pickingRandom)
             }
             // 候補を選んだら、そのまま検索する
             if (suggestions.isNotEmpty()) {
@@ -218,6 +230,27 @@ fun SearchScreen(model: BrowseModel, actions: WorkActions, modifier: Modifier = 
                 )
             }
         }
+    }
+}
+
+/** サイトのサイドバーにある、サークル・タグ・声優の一覧とランダム再生。[pickingRandom] は作品を選んでいる間。 */
+@Composable
+private fun SearchHome(onNames: (SuggestionKind) -> Unit, onRandom: () -> Unit, pickingRandom: Boolean) {
+    val s = LocalStrings.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+        listOf(SuggestionKind.CIRCLE, SuggestionKind.TAG, SuggestionKind.VA).forEach { kind ->
+            ListItem(
+                headlineContent = { Text(s.label(kind)) },
+                leadingContent = { Icon(kind.icon, contentDescription = null) },
+                modifier = Modifier.clickable { onNames(kind) },
+            )
+        }
+        ListItem(
+            headlineContent = { Text(s.randomPlay) },
+            leadingContent = { Icon(Icons.Filled.Shuffle, contentDescription = null) },
+            trailingContent = if (pickingRandom) ({ CircularProgressIndicator(Modifier.size(24.dp)) }) else null,
+            modifier = Modifier.clickable(enabled = !pickingRandom, onClick = onRandom),
+        )
     }
 }
 
@@ -274,18 +307,25 @@ fun WorksPane(
     }
 }
 
-/** 検索欄（検索タブとプレイリストの中で共用）。[modifier] は入力欄に付く。 */
+/** 検索欄（検索タブ・プレイリストの中・サークルなどの一覧で共用）。[modifier] は入力欄に付く。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WorkSearchField(model: BrowseModel, placeholder: String, onSearch: () -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
+internal fun WorkSearchField(
+    text: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    onSearch: () -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         shape = SearchBarDefaults.inputFieldShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
     ) {
         SearchBarDefaults.InputField(
-            query = model.keyword,
-            onQueryChange = { model.keyword = it },
+            query = text,
+            onQueryChange = onChange,
             onSearch = { onSearch() },
             expanded = false,
             onExpandedChange = {},
@@ -293,7 +333,7 @@ internal fun WorkSearchField(model: BrowseModel, placeholder: String, onSearch: 
             placeholder = { Text(placeholder) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
-                if (model.keyword.isNotEmpty()) {
+                if (text.isNotEmpty()) {
                     IconButton(onClick = onClear) {
                         Icon(Icons.Filled.Close, contentDescription = LocalStrings.current.clearSearch)
                     }

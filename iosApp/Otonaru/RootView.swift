@@ -52,6 +52,23 @@ struct RootView: View {
                     tabContent(.section(section)) { section.content }
                 }
             }
+            // サイトのサイドバーにある項目。上部タブバーには出さず、サイドバーを出したときだけ見せる。
+            // iPhone にはサイドバーが無いので、検索タブから開く（iPad でも、サイドバーを閉じている間はそちらから）
+            if !isPhone {
+                TabSection(app.strings.browse) {
+                    ForEach(SuggestionKind.all, id: \.self) { kind in
+                        Tab(app.strings.label(kind), systemImage: kind.symbol, value: TabKey.names(kind)) {
+                            tabContent(.names(kind)) { NamesView(kind: kind) }
+                        }
+                        .tabPlacement(.sidebarOnly)
+                    }
+                }
+                .sectionActions {
+                    Button(app.strings.randomPlay, systemImage: "shuffle", action: playRandom)
+                        .disabled(app.isPickingRandom)
+                }
+                .tabPlacement(.sidebarOnly)
+            }
             Tab(value: TabKey.search, role: .search) {
                 tabContent(.search) { SearchView() }
             }
@@ -67,6 +84,7 @@ struct RootView: View {
                 // どのタブのどの深さでも開けるよう、根元で 1 回だけ登録する
                 .navigationDestination(for: Work.self) { WorkView(work: $0) }
                 .navigationDestination(for: SearchQuery.self) { SearchResultsView(query: $0) }
+                .navigationDestination(for: SuggestionKind.self) { NamesView(kind: $0) }
         }
         // タブの中の画面送りはすべてこの path に積む（item で出す画面と混ざると、プレイヤーから積んだときに重なり方が崩れる）
         // 作品情報を待ってから積むボタンもあるので、その間に別のタブへ移っていたら、見えないタブには積まない
@@ -94,6 +112,10 @@ struct RootView: View {
             paths[tab, default: NavigationPath()].append(work)
         }
     }
+
+    private func playRandom() {
+        app.playRandom(on: player) { paths[tab, default: NavigationPath()].append($0) }
+    }
 }
 
 /// 今のタブの画面に積む。ボタンの中から画面を開くときに使う（List の行では NavigationLink が行全体のリンクになるため）
@@ -109,6 +131,7 @@ extension EnvironmentValues {
 
 private enum TabKey: Hashable {
     case section(Section)
+    case names(SuggestionKind)
     case search
 }
 

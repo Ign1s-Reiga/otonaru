@@ -27,6 +27,8 @@ struct BrowseView: View {
 
 struct SearchView: View {
     @Environment(AppModel.self) private var app
+    @Environment(PlayerModel.self) private var player
+    @Environment(\.push) private var push
     @State private var text = ""
     @State private var submitted = ""
     /// 検索し直しても残し、別の検索結果からも足せる
@@ -36,11 +38,20 @@ struct SearchView: View {
     var body: some View {
         Group {
             if submitted.isEmpty {
-                ContentUnavailableView(
-                    app.strings.searchWorks,
-                    systemImage: "magnifyingglass",
-                    description: Text(app.strings.searchHint)
-                )
+                // サイトのサイドバーにある、サークル・タグ・声優の一覧とランダム再生
+                List {
+                    ForEach(SuggestionKind.all, id: \.self) { kind in
+                        NavigationLink(value: kind) { Label(app.strings.label(kind), systemImage: kind.symbol) }
+                    }
+                    Button { app.playRandom(on: player) { push($0) } } label: {
+                        HStack {
+                            Label(app.strings.randomPlay, systemImage: "shuffle")
+                            Spacer()
+                            if app.isPickingRandom { ProgressView() }
+                        }
+                    }
+                    .disabled(app.isPickingRandom)
+                }
             } else {
                 WorkGrid(selection: $selection) { [submitted] page in
                     try await app.library.works(page: page, order: .newest, keyword: submitted)
@@ -56,6 +67,8 @@ struct SearchView: View {
         }
         .task(id: text) { suggestions = await app.suggestions(for: text) }
         .onSubmit(of: .search) { submitted = text.trimmingCharacters(in: .whitespaces) }
+        // 検索をやめたら（欄を空にしたら）、検索する前の画面に戻す
+        .onChange(of: text) { if $1.isEmpty { submitted = "" } }
     }
 }
 
@@ -118,10 +131,11 @@ struct SuggestionLabel: View {
                 Text(app.strings.worksCount(suggestion.count)).font(.caption).foregroundStyle(.secondary)
             }
         } icon: {
+            let image = Image(systemName: suggestion.kind.symbol)
             switch suggestion.kind {
-            case .circle: Image(systemName: "person.3").accessibilityLabel(app.strings.circle)
-            case .va: Image(systemName: "mic").accessibilityLabel(app.strings.voiceActors)
-            default: Image(systemName: "tag").accessibilityLabel(app.strings.tag)
+            case .circle: image.accessibilityLabel(app.strings.circle)
+            case .va: image.accessibilityLabel(app.strings.voiceActors)
+            default: image.accessibilityLabel(app.strings.tag)
             }
         }
     }
@@ -220,14 +234,12 @@ struct WorkGrid: View {
         }
     }
 
-    /// 作品ページの再生と同じく、フォルダーしか無ければ作品全体を流す。失敗はバナーで知らせる（Library.failures）
+    /// 失敗はバナーで知らせる（Library.failures）
     private func play(_ work: Work) {
         app.quickPlay?.cancel()
         app.quickPlay = Task {
             guard let tracks = try? await app.library.tracks(work: work, toastLocalServer: true), !Task.isCancelled else { return }
-            let top = ModelsKt.folder(tracks, path: "").tracks
-            let items = app.queue(work, top.isEmpty ? tracks : top)
-            if !items.isEmpty { player.play(items, at: 0) }
+            app.start(work, tracks, on: player)
         }
     }
 

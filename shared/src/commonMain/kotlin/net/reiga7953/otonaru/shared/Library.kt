@@ -219,6 +219,10 @@ class Library internal constructor(
     suspend fun works(page: Int, order: Order, keyword: String?): WorksPage =
         request { api.works(page, order, searchKeyword(settings.value.globalFilter, keyword)) }
 
+    /** グローバルフィルターに合う作品から無作為に 1 件。合う作品が無ければ null。 */
+    @Throws(Exception::class)
+    suspend fun randomWork(): Work? = request { api.randomWork(searchKeyword(settings.value.globalFilter, null)) }
+
     /** ローカルサーバーの作品。サーバーの既定の順に並ぶ。 */
     @Throws(Exception::class)
     suspend fun localWorks(page: Int): WorksPage = reporting { localServer().let { it.works(page, order = null).fromLocalServer(it.baseUrl, page) } }
@@ -293,28 +297,37 @@ class Library internal constructor(
     @Throws(Exception::class)
     suspend fun setInPlaylist(playlist: Playlist, work: Work, include: Boolean) = request { api.setInPlaylist(playlist.id, work.id, include) }
 
+    /** サイトの一覧（タグ・サークル・声優の全件）。初めて使うときに取り、以後は覚えておく。前に失敗していたら、[retryNow] でなければ少し待ってから取り直す。 */
+    private suspend fun nameIndex(retryNow: Boolean): SuggestionIndex = suggestionLock.withLock {
+        // 打つたびに呼ばれるので、取得は呼び出し側から切り離し、途中で打ち直されても続ける
+        suggestionLoad?.takeUnless { it.isCancelled && (retryNow || suggestionLoadFailed.elapsedNow() >= SUGGESTION_RETRY) } ?: scope.async {
+            try {
+                coroutineScope {
+                    SuggestionKind.entries.map { kind -> async { kind to api.names(kind) } }.awaitAll().toMap()
+                }.let(::SuggestionIndex)
+            } catch (e: Exception) {
+                // 待つ間は失敗した時から数える（取得に時間がかかって失敗したとき、すぐ取り直さないように）
+                suggestionLoadFailed = time.markNow()
+                throw e
+            }
+        }.also { suggestionLoad = it }
+    }.await()
+
+    /** サークル・タグ・声優の一覧（作品数の多い順）。[filter] があれば、名前の一部が合うものだけ。 */
+    @Throws(Exception::class)
+    suspend fun names(kind: SuggestionKind, filter: String): List<Suggestion> {
+        val index = reporting { nameIndex(retryNow = true) }
+        return withContext(Dispatchers.Default) { index.all(kind, filter, settings.value.language) }
+    }
+
     /**
-     * 検索欄・フィルター欄の候補。サイトの一覧（タグ・サークル・声優の全件）は初めて使うときに取り、以後は覚えておく。
-     * 候補は補助なので、取れなければ黙って候補なしにする。オフラインで打つたびに取りに行かないよう、取り直すのは少し待ってから。
+     * 検索欄・フィルター欄の候補。補助なので、一覧が取れなければ黙って候補なしにする。
+     * オフラインで打つたびに取りに行かないよう、取り直すのは少し待ってから。
      */
     @Throws(Exception::class)
     suspend fun suggestions(text: String): List<Suggestion> {
-        val load = suggestionLock.withLock {
-            // 打つたびに呼ばれるので、取得は呼び出し側から切り離し、途中で打ち直されても続ける
-            suggestionLoad?.takeUnless { it.isCancelled && suggestionLoadFailed.elapsedNow() >= SUGGESTION_RETRY } ?: scope.async {
-                try {
-                    coroutineScope {
-                        SuggestionKind.entries.map { kind -> async { kind to api.names(kind) } }.awaitAll().toMap()
-                    }.let(::SuggestionIndex)
-                } catch (e: Exception) {
-                    // 待つ間は失敗した時から数える（取得に時間がかかって失敗したとき、すぐ取り直さないように）
-                    suggestionLoadFailed = time.markNow()
-                    throw e
-                }
-            }.also { suggestionLoad = it }
-        }
         val index = try {
-            load.await()
+            nameIndex(retryNow = false)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

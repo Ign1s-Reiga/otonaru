@@ -17,6 +17,8 @@ import kotlinx.io.files.SystemTemporaryDirectory
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
@@ -61,6 +63,24 @@ class SuggestionsTest {
     }
 
     @Test
+    fun listsAKindByWorksCountAndFiltersByTheNameInAnyLanguage() {
+        fun all(filter: String, kind: SuggestionKind = SuggestionKind.TAG) = index.all(kind, filter, Language.EN).map { it.label to it.text }
+
+        assertEquals(listOf("囁き" to "\$tag:囁き\$", "Ear Cleaning" to "\$tag:耳かき\$", "ささやき耳かき" to "\$tag:ささやき耳かき\$"), all(""))
+        assertEquals(listOf("Ear Cleaning", "ささやき耳かき"), all(" 耳かき ").map { it.first })
+        assertEquals(listOf("Ear Cleaning"), all("CLEAN").map { it.first })
+        assertEquals(listOf("Sound Lab" to "\$circle:Sound Lab\$"), all("", SuggestionKind.CIRCLE))
+    }
+
+    @Test
+    fun entriesWithTheSameNameBecomeOne() {
+        val same = SuggestionIndex(mapOf(SuggestionKind.CIRCLE to listOf(NamedEntry("斉藤", 73), NamedEntry("斉藤", 105))))
+
+        assertEquals(listOf(178), same.all(SuggestionKind.CIRCLE, "", Language.JA).map { it.count })
+        assertEquals(1, same.suggest("斉", Language.JA).size)
+    }
+
+    @Test
     fun libraryReadsTheThreeListsOnce() = runTest {
         val requests = mutableListOf<String>()
         val lock = Mutex() // 3 つの一覧は別々のスレッドで同時に取りに来る
@@ -78,6 +98,7 @@ class SuggestionsTest {
 
         assertEquals(listOf("\$va:耳野\$ "), library.suggestions("耳").map { it.text })
         assertEquals(1, library.suggestions("耳").size)
+        assertEquals(listOf("\$va:耳野\$"), library.names(SuggestionKind.VA, "").map { it.text })
         assertEquals(listOf("/api/circles/", "/api/tags/", "/api/vas/"), requests.sorted())
     }
 
@@ -109,6 +130,9 @@ class SuggestionsTest {
         // 取得に 30 秒かかっても、失敗した時から数えるので、続けて打っても取りに行かない
         assertEquals(emptyList(), library.suggestions("耳か"))
         assertEquals(first, requests)
+        // 一覧の画面は待たずに取りに行き、失敗を画面に出せるよう投げる
+        assertFailsWith<IOException> { library.names(SuggestionKind.VA, "") }
+        assertTrue(requests > first)
 
         offline = false
         time += 30.seconds

@@ -22,11 +22,13 @@ class AsmrApiTest {
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val authHeaders = mutableListOf<String?>()
     private val paths = mutableListOf<String>()
+    private val seeds = mutableListOf<String?>()
 
     private fun api(loginStatus: HttpStatusCode) = AsmrApi(
         client = HttpClient(MockEngine { req ->
             authHeaders += req.headers[HttpHeaders.Authorization]
             paths += req.url.encodedPath
+            seeds += req.url.parameters["seed"]
             when (req.url.encodedPath) {
                 "/api/auth/me" -> respond("""{"user":{"loggedIn":true,"name":"tester"},"token":"t0ken"}""", loginStatus, json)
                 else -> respond("""{"works":[],"pagination":{"currentPage":1,"pageSize":20,"totalCount":0}}""", HttpStatusCode.OK, json)
@@ -60,6 +62,17 @@ class AsmrApiTest {
         api(HttpStatusCode.OK).works(keyword = "a/b")
 
         assertEquals("/api/search/a%2Fb", paths.single())
+    }
+
+    @Test
+    fun randomWorkKeepsTheFilterAndChangesTheSeed() = runTest {
+        val api = api(HttpStatusCode.OK)
+
+        assertEquals(null, api.randomWork("a/b")) // 条件に合う作品が無い
+        api.randomWork(null)
+
+        assertEquals(listOf("/api/search/a%2Fb", "/api/works"), paths)
+        assertEquals(2, seeds.filterNotNull().distinct().size)
     }
 }
 
