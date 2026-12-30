@@ -283,7 +283,8 @@ fun PlaylistScreen(model: BrowseModel, actions: WorkActions, modifier: Modifier 
     val focus = LocalFocusManager.current
     Column(modifier.fillMaxSize()) {
         WorkSearchField(
-            model,
+            model.keyword,
+            onChange = { model.keyword = it },
             LocalStrings.current.searchInPlaylist,
             onSearch = { focus.clearFocus(); model.search() },
             onClear = { model.keyword = ""; model.search() }, // 消したら全部の一覧に戻す

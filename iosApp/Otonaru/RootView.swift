@@ -11,6 +11,8 @@ struct RootView: View {
     @Environment(PlayerModel.self) private var player
     @State private var showsPlayer = false
     @State private var tab = TabKey.section(.home)
+    /// 画面に出ているタブ。iPhone の「その他」から開いたタブは tab に入らないので、ページを積む先はこちらで決める
+    @State private var shown = TabKey.section(.home)
     /// タブごとの画面の積み重ね。プレイヤーから作品ページを開くとき、今のタブに積む
     @State private var paths: [TabKey: NavigationPath] = [:]
 
@@ -57,6 +59,34 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // サイトのサイドバーにある項目。タブにすると、sidebarOnly でも開いている間は上部タブバーに出るので、ボタンにする。
+        // iPhone にはサイドバーが無いので、検索タブから開く（iPad でも、サイドバーを閉じている間はそちらから）
+        .tabViewSidebarFooter {
+            VStack(spacing: 0) {
+                ForEach(SuggestionKind.all, id: \.self) { kind in
+                    sidebarButton(app.strings.label(kind), kind.symbol) { paths[shown, default: NavigationPath()].append(kind) }
+                }
+                sidebarButton(app.strings.randomPlay, "shuffle") {
+                    app.playRandom(on: player) { paths[shown, default: NavigationPath()].append($0) }
+                }
+                .disabled(app.isPickingRandom)
+            }
+        }
+    }
+
+    /// タブを選んだときと同じく、押したらサイドバーを閉じる
+    private func sidebarButton(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button {
+            SidebarOverlap.tabs?.sidebar.isHidden = true
+            action()
+        } label: {
+            // 色と位置は、上に並ぶタブの行に合わせる
+            Label { Text(title) } icon: { Image(systemName: symbol).foregroundStyle(Color.primary) }
+                .labelReservedIconWidth(28)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     /// 各タブの中身。上部タブバーの iPad では、ミニプレーヤーを画面下にガラスのカプセルで浮かせ、その分をここで空ける
@@ -67,12 +97,14 @@ struct RootView: View {
                 // どのタブのどの深さでも開けるよう、根元で 1 回だけ登録する
                 .navigationDestination(for: Work.self) { WorkView(work: $0) }
                 .navigationDestination(for: SearchQuery.self) { SearchResultsView(query: $0) }
+                .navigationDestination(for: SuggestionKind.self) { NamesView(kind: $0) }
         }
         // タブの中の画面送りはすべてこの path に積む（item で出す画面と混ざると、プレイヤーから積んだときに重なり方が崩れる）
         // 作品情報を待ってから積むボタンもあるので、その間に別のタブへ移っていたら、見えないタブには積まない
         .environment(\.push, PushAction { value in
-            if tab == key { paths[key, default: NavigationPath()].append(value) }
+            if shown == key { paths[key, default: NavigationPath()].append(value) }
         })
+        .onAppear { shown = key }
         .background(SidebarOverlap())
         .safeAreaInset(edge: .bottom) {
             if !isPhone, player.current != nil {
@@ -91,7 +123,7 @@ struct RootView: View {
         // 失敗はバナーで知らせる（Library.failures）
         Task {
             guard let work = try? await app.library.work(key: key) else { return }
-            paths[tab, default: NavigationPath()].append(work)
+            paths[shown, default: NavigationPath()].append(work)
         }
     }
 }
@@ -149,6 +181,9 @@ private enum Section: CaseIterable, Hashable {
 /// SwiftUI の TabView にはサイドバーをコンテンツに重ねる指定が無いので、裏にある UITabBarController に直接指定する。
 /// 見つからなければ何もしない（その場合は OS 標準どおり、サイドバーの分だけコンテンツが右にずれる）。
 private struct SidebarOverlap: UIViewControllerRepresentable {
+    /// SwiftUI からはサイドバーを閉じられないので、見つけたものを取っておく（ウィンドウは 1 つだけ）
+    static weak var tabs: UITabBarController?
+
     func makeUIViewController(context: Context) -> Probe { Probe() }
     func updateUIViewController(_ controller: Probe, context: Context) {}
 
@@ -161,6 +196,7 @@ private struct SidebarOverlap: UIViewControllerRepresentable {
         override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
             tabBarController?.sidebar.preferredLayout = .overlap
+            SidebarOverlap.tabs = tabBarController
         }
     }
 }

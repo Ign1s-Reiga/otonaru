@@ -8,6 +8,7 @@ import net.reiga7953.otonaru.shared.LoginException
 import net.reiga7953.otonaru.shared.Order
 import net.reiga7953.otonaru.shared.Playlist
 import net.reiga7953.otonaru.shared.StreamQuality
+import net.reiga7953.otonaru.shared.SuggestionKind
 import net.reiga7953.otonaru.shared.ThemeMode
 
 /** 画面の文言。設定の言語（asmr.one と同じ日本語・English・中文）で切り替える。 */
@@ -83,8 +84,11 @@ class Strings(
     val likedPlaylist: String,
     val markedPlaylist: String,
     val search: String,
-    val searchWorks: String,
-    val searchHint: String,
+    val circles: String,
+    val tags: String,
+    val randomPlay: String,
+    val filterNames: String,
+    val noMatches: String,
     val listView: String,
     val cardView: String,
     val workDetails: String,
@@ -219,8 +223,11 @@ val JaStrings = Strings(
     likedPlaylist = "お気に入り",
     markedPlaylist = "マーク済み",
     search = "検索",
-    searchWorks = "作品を検索",
-    searchHint = "タイトル・サークル・声優・タグで探せます",
+    circles = "サークル",
+    tags = "タグ",
+    randomPlay = "ランダム再生",
+    filterNames = "名前で絞り込む",
+    noMatches = "見つかりません",
     listView = "リスト表示",
     cardView = "カード表示",
     workDetails = "作品詳細",
@@ -355,8 +362,11 @@ val EnStrings = Strings(
     likedPlaylist = "Liked",
     markedPlaylist = "Marked",
     search = "Search",
-    searchWorks = "Search works",
-    searchHint = "Search by title, circle, voice actor or tag",
+    circles = "Circles",
+    tags = "Tags",
+    randomPlay = "Random play",
+    filterNames = "Filter by name",
+    noMatches = "No matches",
     listView = "List view",
     cardView = "Card view",
     workDetails = "Work details",
@@ -491,8 +501,11 @@ val ZhStrings = Strings(
     likedPlaylist = "我喜欢的",
     markedPlaylist = "我标记的",
     search = "搜索",
-    searchWorks = "搜索作品",
-    searchHint = "可按标题、社团、声优、标签搜索",
+    circles = "社团",
+    tags = "标签",
+    randomPlay = "随心听",
+    filterNames = "按名称筛选",
+    noMatches = "没有匹配项",
     listView = "列表视图",
     cardView = "卡片视图",
     workDetails = "作品详情",
@@ -567,6 +580,13 @@ fun Strings.label(order: Order): String = when (order) {
     Order.NEWEST -> newest
     Order.POPULAR -> popular
     Order.RATING -> topRated
+}
+
+/** 一覧の名前。 */
+fun Strings.label(kind: SuggestionKind): String = when (kind) {
+    SuggestionKind.CIRCLE -> circles
+    SuggestionKind.TAG -> tags
+    SuggestionKind.VA -> voiceActors
 }
 
 fun Strings.label(progress: ListenProgress): String = when (progress) {

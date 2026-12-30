@@ -27,6 +27,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
+import kotlin.random.Random
 
 enum class Order(val key: String) {
     NEWEST("create_date"),
@@ -100,10 +101,7 @@ class AsmrApi(
 
     /** [order] が null ならサーバーの既定の順（並び順の名前はサーバーで違い、Kikoeru は知らない名前を断る）。 */
     suspend fun works(page: Int = 1, order: Order? = Order.NEWEST, keyword: String? = null): WorksPage {
-        val url = URLBuilder(baseUrl).apply {
-            if (keyword.isNullOrBlank()) appendPathSegments("api", "works")
-            // 名前に / が入るタグ（纯爱/甜蜜 など）がある。そのまま送るとパスが分かれて 404 になる
-            else appendPathSegments(listOf("api", "search", keyword.trim()), encodeSlash = true)
+        val url = worksUrl(keyword).apply {
             if (order != null) {
                 parameters.append("order", order.key)
                 parameters.append("sort", "desc")
@@ -113,6 +111,25 @@ class AsmrApi(
             worksPageSize?.let { parameters.append("pageSize", it.toString()) }
         }.buildString()
         return client.get(url) { auth() }.body()
+    }
+
+    /** [keyword] に合う作品（無ければ全部）から無作為に 1 件。並びは seed で決まり、同じ seed には同じ作品が返る。 */
+    suspend fun randomWork(keyword: String?): Work? {
+        val url = worksUrl(keyword).apply {
+            parameters.append("order", "random")
+            parameters.append("sort", "desc")
+            parameters.append("seed", Random.nextInt(1, Int.MAX_VALUE).toString())
+            parameters.append("page", "1")
+            parameters.append("subtitle", "0")
+            parameters.append("pageSize", "1")
+        }.buildString()
+        return client.get(url) { auth() }.body<WorksPage>().works.firstOrNull()
+    }
+
+    private fun worksUrl(keyword: String?) = URLBuilder(baseUrl).apply {
+        if (keyword.isNullOrBlank()) appendPathSegments("api", "works")
+        // 名前に / が入るタグ（纯爱/甜蜜 など）がある。そのまま送るとパスが分かれて 404 になる
+        else appendPathSegments(listOf("api", "search", keyword.trim()), encodeSlash = true)
     }
 
     // --- プレイリスト（要ログイン）。エンドポイントはサイトの Web 版と同じ ---
