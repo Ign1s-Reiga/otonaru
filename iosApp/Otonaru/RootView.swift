@@ -80,8 +80,9 @@ struct RootView: View {
             SidebarOverlap.tabs?.sidebar.isHidden = true
             action()
         } label: {
-            Label(title, systemImage: symbol)
-                .labelReservedIconWidth(32)
+            // 色と位置は、上に並ぶタブの行に合わせる
+            Label { Text(title) } icon: { Image(systemName: symbol).foregroundStyle(Color.primary) }
+                .labelReservedIconWidth(28)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(.rect)
         }
