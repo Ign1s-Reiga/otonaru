@@ -46,7 +46,8 @@ struct NamesView: View {
                 ProgressView()
             }
         }
-        .searchable(text: $text, prompt: s.filterNames)
+        // iPhone の「その他」から開くと、任せたままでは欄が出てこない
+        .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: s.filterNames)
         .navigationTitle(s.label(kind))
         // タブに残っている間に言語を変えたら、タグ名を読み直す
         .task(id: "\(attempt)|\(app.settings.language.name)|\(text)") { await load() }

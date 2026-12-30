@@ -11,6 +11,8 @@ struct RootView: View {
     @Environment(PlayerModel.self) private var player
     @State private var showsPlayer = false
     @State private var tab = TabKey.section(.home)
+    /// 画面に出ているタブ。iPhone の「その他」から開いたタブは tab に入らないので、ページを積む先はこちらで決める
+    @State private var shown = TabKey.section(.home)
     /// タブごとの画面の積み重ね。プレイヤーから作品ページを開くとき、今のタブに積む
     @State private var paths: [TabKey: NavigationPath] = [:]
 
@@ -62,10 +64,10 @@ struct RootView: View {
         .tabViewSidebarFooter {
             VStack(spacing: 0) {
                 ForEach(SuggestionKind.all, id: \.self) { kind in
-                    sidebarButton(app.strings.label(kind), kind.symbol) { paths[tab, default: NavigationPath()].append(kind) }
+                    sidebarButton(app.strings.label(kind), kind.symbol) { paths[shown, default: NavigationPath()].append(kind) }
                 }
                 sidebarButton(app.strings.randomPlay, "shuffle") {
-                    app.playRandom(on: player) { paths[tab, default: NavigationPath()].append($0) }
+                    app.playRandom(on: player) { paths[shown, default: NavigationPath()].append($0) }
                 }
                 .disabled(app.isPickingRandom)
             }
@@ -99,8 +101,9 @@ struct RootView: View {
         // タブの中の画面送りはすべてこの path に積む（item で出す画面と混ざると、プレイヤーから積んだときに重なり方が崩れる）
         // 作品情報を待ってから積むボタンもあるので、その間に別のタブへ移っていたら、見えないタブには積まない
         .environment(\.push, PushAction { value in
-            if tab == key { paths[key, default: NavigationPath()].append(value) }
+            if shown == key { paths[key, default: NavigationPath()].append(value) }
         })
+        .onAppear { shown = key }
         .background(SidebarOverlap())
         .safeAreaInset(edge: .bottom) {
             if !isPhone, player.current != nil {
@@ -119,7 +122,7 @@ struct RootView: View {
         // 失敗はバナーで知らせる（Library.failures）
         Task {
             guard let work = try? await app.library.work(key: key) else { return }
-            paths[tab, default: NavigationPath()].append(work)
+            paths[shown, default: NavigationPath()].append(work)
         }
     }
 }
