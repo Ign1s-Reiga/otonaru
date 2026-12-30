@@ -46,7 +46,7 @@ struct NamesView: View {
                 ProgressView()
             }
         }
-        // iPhone の「その他」から開くと、任せたままでは欄が出てこない
+        // 幅を狭めた iPad の「その他」から開くと、任せたままでは欄が出てこない
         .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: s.filterNames)
         .navigationTitle(s.label(kind))
         // タブに残っている間に言語を変えたら、タグ名を読み直す

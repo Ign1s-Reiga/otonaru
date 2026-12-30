@@ -11,7 +11,7 @@ struct RootView: View {
     @Environment(PlayerModel.self) private var player
     @State private var showsPlayer = false
     @State private var tab = TabKey.section(.home)
-    /// 画面に出ているタブ。iPhone の「その他」から開いたタブは tab に入らないので、ページを積む先はこちらで決める
+    /// 画面に出ているタブ。幅を狭めた iPad の「その他」から開いたタブは tab に入らないので、ページを積む先はこちらで決める
     @State private var shown = TabKey.section(.home)
     /// タブごとの画面の積み重ね。プレイヤーから作品ページを開くとき、今のタブに積む
     @State private var paths: [TabKey: NavigationPath] = [:]
@@ -49,7 +49,8 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            ForEach(Section.allCases, id: \.self) { section in
+            // iPhone の下部に並ぶのは 5 つまでで、あふれると検索が「その他」に隠れる。履歴はプレイリストの中から開く
+            ForEach(Section.allCases.filter { !isPhone || $0 != .history }, id: \.self) { section in
                 Tab(section.title(app.strings), systemImage: section.symbol, value: TabKey.section(section)) {
                     tabContent(.section(section)) { section.content }
                 }
