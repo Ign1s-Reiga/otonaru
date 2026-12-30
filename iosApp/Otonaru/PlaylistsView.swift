@@ -1,8 +1,13 @@
 import Shared
 import SwiftUI
+import UIKit
+
+/// iPhone のタブバーに並びきらない履歴を開く（RootView）
+private struct HistoryLink: Hashable {}
 
 /// asmr.one アカウントのプレイリスト一覧。未ログインならログインを促す。
 struct PlaylistsView: View {
+    private let showsHistory = UIDevice.current.userInterfaceIdiom == .phone
     @Environment(AppModel.self) private var app
     @State private var playlists: [Playlist]?
     @State private var pagination: Pagination?
@@ -25,6 +30,22 @@ struct PlaylistsView: View {
                 Group {
                     if app.settings.playlistCards {
                         ScrollView {
+                            if showsHistory {
+                                NavigationLink(value: HistoryLink()) {
+                                    HStack {
+                                        historyLabel
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                            .font(.footnote.weight(.semibold))
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    .padding()
+                                    .background(Palette.surfaceContainer, in: .rect(cornerRadius: 16))
+                                    .contentShape(.rect(cornerRadius: 16))
+                                }
+                                .buttonStyle(.plain)
+                                .padding([.horizontal, .top])
+                            }
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
                                 ForEach(playlists) { playlist in
                                     NavigationLink(value: playlist) { PlaylistCard(playlist: playlist, reloads: reloads) }
@@ -35,6 +56,7 @@ struct PlaylistsView: View {
                         }
                     } else {
                         List {
+                            if showsHistory { NavigationLink(value: HistoryLink()) { historyLabel } }
                             ForEach(playlists) { playlist in
                                 NavigationLink(value: playlist) {
                                     Label {
@@ -72,6 +94,7 @@ struct PlaylistsView: View {
         }
         .navigationTitle(s.playlists)
         .navigationDestination(for: Playlist.self) { PlaylistView(playlist: $0) }
+        .navigationDestination(for: HistoryLink.self) { _ in HistoryView() }
         .toolbar {
             if app.settings.userName != nil {
                 // リスト表示とカード表示の切り替え（設定に保存し、次に開いたときも同じ表示にする）
@@ -103,6 +126,12 @@ struct PlaylistsView: View {
             if error == nil { loadedFor = user }
         }
         .onChange(of: app.playlistEdits) { Task { await load(page: pagination?.currentPage ?? 1) } }
+    }
+
+    private var historyLabel: some View {
+        Label { Text(app.strings.history) } icon: {
+            Image(systemName: "clock.arrow.circlepath").foregroundStyle(Palette.primary)
+        }
     }
 
     /// ページ送り。読み込んでいる間は押せず、番号の代わりに丸を出す。1 ページに収まるときは出さない
