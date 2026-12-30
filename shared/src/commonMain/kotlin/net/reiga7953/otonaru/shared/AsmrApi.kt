@@ -102,7 +102,8 @@ class AsmrApi(
     suspend fun works(page: Int = 1, order: Order? = Order.NEWEST, keyword: String? = null): WorksPage {
         val url = URLBuilder(baseUrl).apply {
             if (keyword.isNullOrBlank()) appendPathSegments("api", "works")
-            else appendPathSegments("api", "search", keyword.trim())
+            // 名前に / が入るタグ（纯爱/甜蜜 など）がある。そのまま送るとパスが分かれて 404 になる
+            else appendPathSegments(listOf("api", "search", keyword.trim()), encodeSlash = true)
             if (order != null) {
                 parameters.append("order", order.key)
                 parameters.append("sort", "desc")
