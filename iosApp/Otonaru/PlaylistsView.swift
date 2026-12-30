@@ -30,22 +30,7 @@ struct PlaylistsView: View {
                 Group {
                     if app.settings.playlistCards {
                         ScrollView {
-                            if showsHistory {
-                                NavigationLink(value: HistoryLink()) {
-                                    HStack {
-                                        historyLabel
-                                        Spacer()
-                                        Image(systemName: "chevron.right")
-                                            .font(.footnote.weight(.semibold))
-                                            .foregroundStyle(.tertiary)
-                                    }
-                                    .padding()
-                                    .background(Palette.surfaceContainer, in: .rect(cornerRadius: 16))
-                                    .contentShape(.rect(cornerRadius: 16))
-                                }
-                                .buttonStyle(.plain)
-                                .padding([.horizontal, .top])
-                            }
+                            historyCard
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
                                 ForEach(playlists) { playlist in
                                     NavigationLink(value: playlist) { PlaylistCard(playlist: playlist, reloads: reloads) }
@@ -80,16 +65,23 @@ struct PlaylistsView: View {
                     if playlists.isEmpty { ContentUnavailableView(s.noPlaylists, systemImage: "music.note.list") }
                 }
                 .refreshable { await load(refresh: true) }
-            } else if let error {
-                ContentUnavailableView {
-                    Label(s.loadFailed, systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text(error)
-                } actions: {
-                    Button(s.retry) { Task { await load() } }
-                }
             } else {
-                ProgressView()
+                Group {
+                    if let error {
+                        ContentUnavailableView {
+                            Label(s.loadFailed, systemImage: "wifi.exclamationmark")
+                        } description: {
+                            Text(error)
+                        } actions: {
+                            Button(s.retry) { Task { await load() } }
+                        }
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // 履歴は別の要求なので、プレイリストが読めなくても開けるようにする
+                .safeAreaInset(edge: .top) { historyCard }
             }
         }
         .navigationTitle(s.playlists)
@@ -122,10 +114,29 @@ struct PlaylistsView: View {
         .task(id: app.settings.userName) {
             guard let user = app.settings.userName, loadedFor != user else { return }
             await load()
-            // 失敗したときは覚えず、次に開いたときにもう一度読み込む
-            if error == nil { loadedFor = user }
+            // 失敗したときと、読み終わる前に履歴などを開いて取り消されたときは覚えず、次に開いたときにもう一度読み込む
+            if error == nil, !Task.isCancelled { loadedFor = user }
         }
         .onChange(of: app.playlistEdits) { Task { await load(page: pagination?.currentPage ?? 1) } }
+    }
+
+    @ViewBuilder private var historyCard: some View {
+        if showsHistory {
+            NavigationLink(value: HistoryLink()) {
+                HStack {
+                    historyLabel
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding()
+                .background(Palette.surfaceContainer, in: .rect(cornerRadius: 16))
+                .contentShape(.rect(cornerRadius: 16))
+            }
+            .buttonStyle(.plain)
+            .padding([.horizontal, .top])
+        }
     }
 
     private var historyLabel: some View {
@@ -176,7 +187,7 @@ struct PlaylistsView: View {
                 reloads += 1
             }
         } catch {
-            if current == loads { self.error = error.localizedDescription }
+            if current == loads, !Task.isCancelled { self.error = error.localizedDescription }
         }
     }
 
