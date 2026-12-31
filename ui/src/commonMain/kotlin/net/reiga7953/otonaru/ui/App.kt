@@ -194,32 +194,23 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
         )
     }
 
-    // サイトの Random Play は作品ページを開くだけだが、名前のとおり流し始める
+    // サイトの Random Play と同じく、作品ページを開くだけで流し始めない
     var pickingRandom by remember { mutableStateOf(false) }
-    fun playRandom() {
+    fun openRandom() {
         opening?.cancel()
-        starting?.cancel()
         pickingRandom = true
         val job = scope.launch {
             try {
                 val work = library.randomWork()
-                if (work == null) {
-                    actions.notify(s.noWorks)
-                } else {
-                    // 先に取っておくと、作品ページは同じ応答を HTTP キャッシュから読む。取れなければページだけ開き、そこで読み直せる
-                    val tracks = tracksOf(work)
-                    openWork(work)
-                    playTracks(work, tracks)
-                }
+                if (work == null) actions.notify(s.noWorks) else openWork(work)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 // スナックバーで知らせ済み（Library.failures）
             }
         }
-        // 待っている間に別のタブへ移るか、別の再生を始めたら取り消す
+        // 待っている間に別のタブへ移ったら取り消す
         opening = job
-        starting = job
         job.invokeOnCompletion { pickingRandom = false }
     }
 
@@ -292,7 +283,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
                     search,
                     actions,
                     onNames = { stack.add(Route.NamesRoute(NamesModel(it))) },
-                    onRandom = ::playRandom,
+                    onRandom = ::openRandom,
                     pickingRandom,
                     modifier,
                 )
