@@ -68,7 +68,7 @@ struct RootView: View {
                     sidebarButton(app.strings.label(kind), kind.symbol) { paths[shown, default: NavigationPath()].append(kind) }
                 }
                 sidebarButton(app.strings.randomPlay, "shuffle") {
-                    app.playRandom(on: player) { paths[shown, default: NavigationPath()].append($0) }
+                    app.openRandom { paths[shown, default: NavigationPath()].append($0) }
                 }
                 .disabled(app.isPickingRandom)
             }

@@ -27,7 +27,6 @@ struct BrowseView: View {
 
 struct SearchView: View {
     @Environment(AppModel.self) private var app
-    @Environment(PlayerModel.self) private var player
     @Environment(\.push) private var push
     @State private var text = ""
     @State private var submitted = ""
@@ -43,7 +42,7 @@ struct SearchView: View {
                     ForEach(SuggestionKind.all, id: \.self) { kind in
                         NavigationLink(value: kind) { Label(app.strings.label(kind), systemImage: kind.symbol) }
                     }
-                    Button { app.playRandom(on: player) { push($0) } } label: {
+                    Button { app.openRandom { push($0) } } label: {
                         HStack {
                             Label(app.strings.randomPlay, systemImage: "shuffle")
                             Spacer()

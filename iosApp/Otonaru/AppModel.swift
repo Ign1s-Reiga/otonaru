@@ -28,7 +28,7 @@ final class AppModel {
     private(set) var failureSymbol = "wifi.exclamationmark"
     /// ランダム再生の作品を選んでいる間（ボタンを押せなくする）
     private(set) var isPickingRandom = false
-    /// カードのメニューやランダム再生から始めた再生。トラック一覧が届く前に別の作品を押したら、前のほうは取り消す
+    /// カードのメニューから始めた再生。トラック一覧が届く前に別の作品を押したら、前のほうは取り消す
     @ObservationIgnored var quickPlay: Task<Void, Never>?
     @ObservationIgnored private var stopWatching: [() -> Void] = []
     @ObservationIgnored private var hideFailure: Task<Void, Never>?
@@ -118,23 +118,18 @@ final class AppModel {
         if !items.isEmpty { player.play(items, at: 0) }
     }
 
-    /// 無作為に選んだ作品のページを open で開き、流し始める（サイトの Random Play はページを開くだけ）。失敗はバナーで知らせる（Library.failures）
-    func playRandom(on player: PlayerModel, open: @escaping (Work) -> Void) {
+    /// 無作為に選んだ作品のページを open で開く（サイトの Random Play と同じく、流し始めない）。失敗はバナーで知らせる（Library.failures）
+    func openRandom(_ open: @escaping (Work) -> Void) {
         guard !isPickingRandom else { return }
         isPickingRandom = true
-        quickPlay?.cancel()
-        quickPlay = Task {
+        Task {
             defer { isPickingRandom = false }
             do {
                 guard let work = try await library.randomWork() else {
                     show(strings.noWorks, symbol: "magnifyingglass")
                     return
                 }
-                // 先に取っておくと、作品ページは同じ応答を HTTP キャッシュから読む。取れなければページだけ開き、そこで読み直せる
-                let tracks = (try? await library.tracks(work: work, toastLocalServer: true)) ?? []
-                guard !Task.isCancelled else { return }
                 open(work)
-                start(work, tracks, on: player)
             } catch {}
         }
     }
