@@ -127,9 +127,12 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
         opening?.cancel()
     }
     fun openWork(work: Work) = stack.add(Route.WorkRoute(work))
+    var openingByKey by remember { mutableStateOf<Job?>(null) }
     fun openWorkByKey(key: String) {
-        if (opening?.isActive == true) return
-        opening = scope.launch {
+        if (openingByKey?.isActive == true) return
+        // ランダム再生が選んでいる途中なら、後から押したこちらだけを開く
+        opening?.cancel()
+        openingByKey = scope.launch {
             try {
                 openWork(library.work(key))
             } catch (e: CancellationException) {
@@ -137,6 +140,7 @@ private fun AppContent(library: Library, player: AudioPlayer, sleepTimer: SleepT
             } catch (_: Exception) {
             }
         }
+        opening = openingByKey
     }
     fun openPlaylist(playlist: Playlist) = stack.add(
         Route.PlaylistRoute(playlist, BrowseModel(scope) { page, _, keyword -> library.playlistWorks(playlist, page, keyword) })
