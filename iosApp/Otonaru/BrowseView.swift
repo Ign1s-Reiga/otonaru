@@ -60,6 +60,8 @@ struct SearchView: View {
         }
         .selectsWorks($selection, title: app.strings.search, enabled: !submitted.isEmpty)
         .searchable(text: $text, prompt: app.strings.searchPrompt)
+        // iPhone では検索している間、題名と「選択」などのボタンが隠れ、検索を終えると結果も消えるので選べない
+        .searchPresentationToolbarBehavior(.avoidHidingContent)
         // 候補を選ぶと欄の中身がその検索条件に置き換わる（検索はキーボードの検索で）
         .searchSuggestions {
             ForEach(suggestions, id: \.text) { SuggestionLabel(suggestion: $0).searchCompletion($0.text) }

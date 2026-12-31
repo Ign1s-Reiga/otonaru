@@ -269,6 +269,7 @@ struct PlaylistView: View {
             .id(submitted)
             .selectsWorks($selection, title: s.name(current))
             .searchable(text: $text, prompt: s.searchInPlaylist)
+            .searchPresentationToolbarBehavior(.avoidHidingContent) // 検索タブと同じ理由
             .onSubmit(of: .search) { submitted = text.trimmingCharacters(in: .whitespaces) }
             .onChange(of: text) { if $1.isEmpty { submitted = "" } }
             .toolbar {
