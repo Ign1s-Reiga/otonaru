@@ -83,7 +83,7 @@ private struct WorkSelection: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .navigationTitle(selection.map { app.strings.selectedCount($0.count) } ?? title)
+            .navigationTitle((enabled ? selection : nil).map { app.strings.selectedCount($0.count) } ?? title)
             .toolbar {
                 if app.settings.userName != nil, enabled {
                     if let selection {
