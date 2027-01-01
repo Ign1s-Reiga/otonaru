@@ -64,8 +64,15 @@ struct SearchView: View {
         .searchSuggestions {
             ForEach(suggestions, id: \.text) { SuggestionLabel(suggestion: $0).searchCompletion($0.text) }
         }
-        .task(id: text) { suggestions = await app.suggestions(for: text) }
-        .onSubmit(of: .search) { submitted = text.trimmingCharacters(in: .whitespaces) }
+        .task(id: text) {
+            let found = await app.suggestions(for: text)
+            // 検索した後に届いた候補を出すと、結果に重なる
+            suggestions = text.trimmingCharacters(in: .whitespaces) == submitted ? [] : found
+        }
+        .onSubmit(of: .search) {
+            submitted = text.trimmingCharacters(in: .whitespaces)
+            suggestions = []
+        }
         // 検索をやめたら（欄を空にしたら）、検索する前の画面に戻す
         .onChange(of: text) { if $1.isEmpty { submitted = "" } }
     }
